@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% block title %}Dashboard {% endblock %}
+
+{% block body %}
+<div class="row mb-5">
+    <div class="col-12">
+        <div class="p-5 rounded-4 shadow-sm bg-white border border-light position-relative overflow-hidden">
+            <div class="row align-items-center">
+                <div class="col-lg-8">
+                    <h1 class="font-outfit fw-bold text-dark mb-2">¡Hola, {{ usuario.email.split('@')[0] }}!</h1>
+                    {% if superadmin %}
+                        <p class="text-muted fs-5 mb-0">Panel de control global del SaaS. Tienes control de todas las empresas y configuraciones de planes.</p>
+                    {% else %}
+                        <p class="text-muted fs-5 mb-0">Empresa: <strong class="text-primary">{{ usuario.empresa.nombre }}</strong> &nbsp;|&nbsp; Rol: <span class="badge bg-primary fs-7 px-3 py-1.5">{{ usuario.rol | capitalize }}</span></p>
+                    {% endif %}
+                </div>
+                <div class="col-lg-4 text-lg-end mt-4 mt-lg-0">
+                    {% if not superadmin %}
+                        <span class="fs-7 text-muted me-2">Plan Activo:</span>
+                        <span class="badge bg-amber text-dark fs-6 px-4 py-2 fw-bold font-outfit">{{ usuario.empresa.plan | upper }}</span>
+                    {% else %}
+                        <span class="badge bg-danger fs-6 px-4 py-2 fw-bold font-outfit">SaaS SUPERADMIN</span>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% if superadmin %}
+    <!-- VISTA EXCLUSIVA SUPERADMIN -->
+    <h3 class="font-outfit fw-bold text-dark mb-4">Métricas Globales</h3>
+    <div class="row mb-5">
+        <div class="col-md-4 mb-4">
+            <div class="card card-hover text-center p-4">
+                <div class="card-body">
+                    <div class="fs-1 mb-2">🏢</div>
+                    <h5 class="text-muted fw-semibold fs-7 text-uppercase mb-1">Empresas Registradas</h5>
+                    <h2 class="display-5 fw-bold text-primary font-outfit">{{ total_empresas }}</h2>
+                    <a href="{{ url_for('admin.listar_empresas') }}" class="btn btn-primary btn-sm rounded-pill mt-3 px-4 fs-7">Gestionar Empresas</a>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4 mb-4">
+            <div class="card card-hover text-center p-4">
+                <div class="card-body">
+                    <div class="fs-1 mb-2">👥</div>
+                    <h5 class="text-muted fw-semibold fs-7 text-uppercase mb-1">Usuarios Totales</h5>
+                    <h2 class="display-5 fw-bold text-dark font-outfit">{{ total_usuarios }}</h2>
+                    <a href="{{ url_for('dashboard.listar_usuarios') }}" class="btn btn-outline-secondary btn-sm rounded-pill mt-3 px-4 fs-7">Ver Usuarios</a>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4 mb-4">
+            <div class="card card-hover text-center p-4">
+                <div class="card-body">
+                    <div class="fs-1 mb-2">🧾</div>
+                    <h5 class="text-muted fw-semibold fs-7 text-uppercase mb-1">Clientes Totales</h5>
+                    <h2 class="display-5 fw-bold text-dark font-outfit">{{ total_clientes }}</h2>
+                    <a href="{{ url_for('crm.listar_clientes') }}" class="btn btn-outline-secondary btn-sm rounded-pill mt-3 px-4 fs-7">Ver Clientes</a>
+                </div>
+            </div>
+        </div>
+    </div>
+{% else %}
+    <!-- VISTA INQUILINO NORMAL -->
+    <h3 class="font-outfit fw-bold text-dark mb-4">Accesos Rápidos</h3>
+    <div class="row mb-5">
+        <div class="col-md-4 mb-4">
+            <div class="card card-hover text-center p-4 h-100">
+                <div class="card-body d-flex flex-column justify-content-between">
+                    <div>
+                        <div class="fs-1 mb-2">👥</div>
+                        <h4 class="card-title fw-bold">Personal</h4>
+                        <p class="card-text text-muted fs-7">Gestiona los colaboradores y roles de tu organización.</p>
+                    </div>
+                    <a href="{{ url_for('dashboard.listar_usuarios') }}" class="btn btn-primary rounded-pill mt-4 w-100 fw-semibold fs-7">Ver Equipo</a>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4 mb-4">
+            <div class="card card-hover text-center p-4 h-100">
+                <div class="card-body d-flex flex-column justify-content-between">
+                    <div>
+                        <div class="fs-1 mb-2">🧾</div>
+                        <h4 class="card-title fw-bold">Clientes</h4>
+                        <p class="card-text text-muted fs-7">Administra tu cartera de contactos y prospectos.</p>
+                    </div>
+                    <a href="{{ url_for('crm.listar_clientes') }}" class="btn btn-primary rounded-pill mt-4 w-100 fw-semibold fs-7">Ir a Clientes</a>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4 mb-4">
+            <div class="card card-hover text-center p-4 h-100">
+                <div class="card-body d-flex flex-column justify-content-between">
+                    <div>
+                        <div class="fs-1 mb-2">📊</div>
+                        <h4 class="card-title fw-bold">Métricas</h4>
+                        <p class="card-text text-muted fs-7">Visualiza estadísticas y rendimiento comercial en gráficos.</p>
+                    </div>
+                    <a href="{{ url_for('dashboard.reportes') }}" class="btn btn-primary rounded-pill mt-4 w-100 fw-semibold fs-7">Ver Reportes</a>
+                </div>
+            </div>
+        </div>
+    </div>
+{% endif %}
+{% endblock %}

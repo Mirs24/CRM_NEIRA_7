@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% block title %}Crear Cuenta — Mini CRM{% endblock %}
+
+{% block body %}
+<div class="row justify-content-center align-items-center" style="min-height: 60vh;">
+    <div class="col-md-6 col-lg-5">
+        <div class="card shadow-lg p-3 card-hover">
+            <div class="card-body">
+                <h2 class="mb-4 text-center font-outfit fw-bold text-dark">Crear Cuenta</h2>
+                <p class="text-center text-muted fs-7 mb-4">
+                    Registra tu empresa y crea tu cuenta de administrador de forma instantánea.
+                </p>
+
+                <form method="POST" id="form-registro" novalidate>
+                    <!-- Token CSRF requerido por Flask-WTF -->
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold fs-7 text-muted" for="nombre_empresa">
+                            Nombre de la Empresa <span class="text-danger">*</span>
+                        </label>
+                        <input type="text" class="form-control" id="nombre_empresa" name="nombre_empresa"
+                               required placeholder="Mi Empresa S.A.C." autocomplete="organization">
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold fs-7 text-muted" for="reg-email">
+                            Email Administrativo <span class="text-danger">*</span>
+                        </label>
+                        <input type="email" class="form-control" id="reg-email" name="email"
+                               required placeholder="admin@miempresa.com" autocomplete="email">
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold fs-7 text-muted" for="reg-password">
+                            Contraseña <span class="text-danger">*</span>
+                        </label>
+                        <input type="password" class="form-control" id="reg-password" name="password"
+                               required minlength="8" placeholder="Mínimo 8 caracteres" autocomplete="new-password">
+                        <div class="form-text fs-8">Mínimo 8 caracteres.</div>
+                    </div>
+
+                    <!-- Fix #8: Campo confirmar contraseña -->
+                    <div class="mb-4">
+                        <label class="form-label fw-semibold fs-7 text-muted" for="confirm-password">
+                            Confirmar Contraseña <span class="text-danger">*</span>
+                        </label>
+                        <input type="password" class="form-control" id="confirm-password" name="confirm_password"
+                               required minlength="8" placeholder="Repite tu contraseña" autocomplete="new-password">
+                        <div id="pass-match-msg" class="form-text fs-8"></div>
+                    </div>
+
+                    <button type="submit" id="btn-registro" class="btn btn-primary w-100 py-2 fw-semibold mb-2">
+                        🚀 Comenzar Prueba Gratuita
+                    </button>
+                </form>
+
+                <p class="mt-3 text-center fs-7 text-muted">
+                    ¿Ya tienes una cuenta?
+                    <a href="{{ url_for('auth.login') }}" class="text-primary fw-semibold text-decoration-none">
+                        Inicia sesión
+                    </a>
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Validación en tiempo real de coincidencia de contraseñas
+    const pass = document.getElementById('reg-password');
+    const confirm = document.getElementById('confirm-password');
+    const msg = document.getElementById('pass-match-msg');
+    const btn = document.getElementById('btn-registro');
+
+    function checkPasswords() {
+        if (confirm.value.length === 0) {
+            msg.textContent = '';
+            msg.className = 'form-text fs-8';
+            return;
+        }
+        if (pass.value === confirm.value) {
+            msg.textContent = '✅ Las contraseñas coinciden.';
+            msg.className = 'form-text fs-8 text-success';
+            confirm.classList.remove('is-invalid');
+            confirm.classList.add('is-valid');
+        } else {
+            msg.textContent = '❌ Las contraseñas no coinciden.';
+            msg.className = 'form-text fs-8 text-danger';
+            confirm.classList.remove('is-valid');
+            confirm.classList.add('is-invalid');
+        }
+    }
+
+    pass.addEventListener('input', checkPasswords);
+    confirm.addEventListener('input', checkPasswords);
+
+    document.getElementById('form-registro').addEventListener('submit', function(e) {
+        if (pass.value !== confirm.value) {
+            e.preventDefault();
+            msg.textContent = '❌ Las contraseñas no coinciden. Por favor corrígelas antes de continuar.';
+            msg.className = 'form-text fs-8 text-danger';
+        }
+    });
+</script>
+{% endblock %}

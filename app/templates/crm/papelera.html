@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}Papelera - Clientes{% endblock %}
+
+{% block body %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="font-outfit fw-bold text-dark m-0">Papelera de Reciclaje</h2>
+        <p class="text-muted fs-7 mb-0">Gestiona y recupera los clientes eliminados temporalmente.</p>
+    </div>
+    <a href="{{ url_for('crm.listar_clientes') }}" class="btn btn-outline-secondary rounded-pill px-4 py-2 fw-semibold fs-7 d-flex align-items-center">
+        Volver a Clientes
+    </a>
+</div>
+
+<div class="card shadow border-0">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead>
+                    <tr>
+                        {% if current_user.rol == 'superadmin' %}
+                            <th>Empresa</th>
+                        {% endif %}
+                        <th>Nombre</th>
+                        <th>Email</th>
+                        <th>Teléfono</th>
+                        <th>Eliminado El</th>
+                        <th class="text-end">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for c in clientes %}
+                        <tr>
+                            {% if current_user.rol == 'superadmin' %}
+                                <td class="fw-semibold">{{ c.empresa.nombre if c.empresa else 'Sistema' }}</td>
+                            {% endif %}
+                            <td>
+                                <div class="fw-bold text-dark">{{ c.nombre }}</div>
+                            </td>
+                            <td>{{ c.email or '-' }}</td>
+                            <td>{{ c.telefono or '-' }}</td>
+                            <td class="text-muted fs-7">
+                                {{ c.deleted_at.strftime('%d/%m/%Y %H:%M') if c.deleted_at else '-' }}
+                            </td>
+                            <td class="text-end">
+                                <div class="d-inline-flex gap-2">
+                                    <!-- Formulario seguro POST para restaurar -->
+                                    <form action="{{ url_for('crm.restaurar_cliente', id=c.id) }}" method="POST" class="m-0">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                        <button type="submit" class="btn btn-outline-success btn-sm rounded-pill px-3 fs-8">
+                                            Restaurar
+                                        </button>
+                                    </form>
+                                    
+                                    <!-- Formulario seguro POST para eliminar definitivamente -->
+                                    <form action="{{ url_for('crm.eliminar_permanente', id=c.id) }}" method="POST" class="m-0" onsubmit="return confirm('¿Estás completamente seguro de que deseas eliminar permanentemente a este cliente? Esta acción es irreversible.');">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                        <button type="submit" class="btn btn-danger btn-sm rounded-pill px-3 fs-8">
+                                            Eliminar Definitivamente
+                                        </button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                    {% else %}
+                        <tr>
+                            <td colspan="{% if current_user.rol == 'superadmin' %}6{% else %}5{% endif %}" class="text-center py-5 text-muted">
+                                <div class="fs-1 mb-2">🗑️</div>
+                                La papelera está vacía. No hay clientes eliminados.
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}Auditoría de Empresa{% endblock %}
+
+{% block body %}
+<div class="mb-4">
+    <h2 class="font-outfit fw-bold text-dark m-0">Historial de Auditoría Interna</h2>
+    <p class="text-muted fs-7 mb-0">Listado cronológico de todas las acciones críticas realizadas por los colaboradores de tu empresa.</p>
+</div>
+
+<div class="card shadow border-0">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead>
+                    <tr>
+                        <th>Fecha y Hora</th>
+                        <th>Colaborador</th>
+                        <th>Acción Realizada</th>
+                        <th>Dirección IP</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for log in logs %}
+                        <tr>
+                            <td class="text-muted fs-7 font-monospace">
+                                {{ log.timestamp.strftime('%d/%m/%Y %H:%M:%S') if log.timestamp else '-' }}
+                            </td>
+                            <td class="fw-medium text-dark">
+                                {{ log.usuario.email if log.usuario else 'Sistema / Anónimo' }}
+                                {% if log.usuario_id == current_user.id %}
+                                    <span class="badge bg-secondary fs-8 ms-1">Tú</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <span class="text-dark fw-semibold fs-7">{{ log.accion }}</span>
+                            </td>
+                            <td class="text-muted font-monospace fs-7">
+                                {{ log.ip_address or 'Desconocida / Local' }}
+                            </td>
+                        </tr>
+                    {% else %}
+                        <tr>
+                            <td colspan="4" class="text-center py-5 text-muted">
+                                No se encontraron registros de auditoría para tu empresa.
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Fix #13: Paginación -->
+{% if pagination and pagination.pages > 1 %}
+<nav aria-label="Paginación de auditoría" class="mt-4">
+    <ul class="pagination justify-content-center">
+        <li class="page-item {% if not pagination.has_prev %}disabled{% endif %}">
+            <a class="page-link rounded-pill px-3" href="?page={{ pagination.prev_num }}">← Anterior</a>
+        </li>
+        {% for p in pagination.iter_pages(left_edge=2, right_edge=2, left_current=2, right_current=2) %}
+            {% if p %}
+                <li class="page-item {% if p == pagination.page %}active{% endif %}">
+                    <a class="page-link" href="?page={{ p }}">{{ p }}</a>
+                </li>
+            {% else %}
+                <li class="page-item disabled"><span class="page-link">…</span></li>
+            {% endif %}
+        {% endfor %}
+        <li class="page-item {% if not pagination.has_next %}disabled{% endif %}">
+            <a class="page-link rounded-pill px-3" href="?page={{ pagination.next_num }}">Siguiente →</a>
+        </li>
+    </ul>
+    <p class="text-center text-muted fs-7">
+        Página {{ pagination.page }} de {{ pagination.pages }} · {{ pagination.total }} registros totales
+    </p>
+</nav>
+{% endif %}
+{% endblock %}

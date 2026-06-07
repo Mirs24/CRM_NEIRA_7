@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block title %}Usuarios{% endblock %}
+
+{% block body %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="font-outfit fw-bold text-dark m-0">Personal de la Empresa</h2>
+        <p class="text-muted fs-7 mb-0">Gestiona las cuentas de acceso de tu equipo.</p>
+    </div>
+    {% if current_user.rol in ['admin', 'superadmin'] %}
+        <a href="{{ url_for('dashboard.crear_usuario') }}" class="btn btn-primary rounded-pill px-4 py-2 fw-semibold fs-7 d-flex align-items-center">
+            <span class="fs-5 me-2">+</span> Nuevo Usuario
+        </a>
+    {% endif %}
+</div>
+
+<div class="card shadow border-0">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead>
+                    <tr>
+                        <th>Email</th>
+                        {% if current_user.rol == 'superadmin' %}
+                            <th>Empresa (Tenant)</th>
+                        {% endif %}
+                        <th>Rol</th>
+                        <th>Fecha Registro</th>
+                        {% if current_user.rol in ['admin', 'superadmin'] %}
+                            <th class="text-end">Acciones</th>
+                        {% endif %}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for u in usuarios %}
+                        <tr>
+                            <td>
+                                <div class="fw-bold text-dark">{{ u.email }}</div>
+                            </td>
+                            {% if current_user.rol == 'superadmin' %}
+                                <td>
+                                    <span class="fw-semibold text-primary">
+                                        {{ u.empresa.nombre if u.empresa else 'Global' }}
+                                    </span>
+                                </td>
+                            {% endif %}
+                            <td>
+                                <span class="badge 
+                                    {% if u.rol == 'superadmin' %}bg-danger
+                                    {% elif u.rol == 'admin' %}bg-primary
+                                    {% else %}bg-secondary{% endif %}">
+                                    {{ u.rol | capitalize }}
+                                </span>
+                            </td>
+                            <td>
+                                <span class="text-muted fs-7">
+                                    {{ u.fecha_creacion.strftime('%d/%m/%Y') if u.fecha_creacion else '-' }}
+                                </span>
+                            </td>
+                            {% if current_user.rol in ['admin', 'superadmin'] %}
+                                <td class="text-end">
+                                    <div class="d-inline-flex gap-2">
+                                        <a href="{{ url_for('dashboard.editar_usuario', id=u.id) }}" class="btn btn-outline-primary btn-sm rounded-pill px-3 fs-8">
+                                            Editar
+                                        </a>
+
+                                        {% if u.id != current_user.id %}
+                                            <form action="{{ url_for('dashboard.eliminar_usuario', id=u.id) }}" method="POST" class="m-0" onsubmit="return confirm('¿Seguro que deseas eliminar a este usuario?');">
+                                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                                <button type="submit" class="btn btn-outline-danger btn-sm rounded-pill px-3 fs-8">
+                                                    Eliminar
+                                                </button>
+                                            </form>
+                                        {% else %}
+                                            <span class="text-muted fs-8 px-2 align-self-center">(Sesión Activa)</span>
+                                        {% endif %}
+                                    </div>
+                                </td>
+                            {% endif %}
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,178 @@
+{% extends "base.html" %}
+{% block title %}Clientes{% endblock %}
+
+{% block body %}
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
+    <div>
+        <h1 class="font-outfit fw-bold text-dark m-0 fs-3">Clientes Registrados</h1>
+        <p class="text-muted fs-7 mb-0">Gestiona los contactos comerciales de tu empresa.</p>
+    </div>
+    <div class="d-flex gap-2 align-items-center flex-wrap">
+        <!-- Fix #17: Botón exportar CSV -->
+        <a href="{{ url_for('crm.exportar_csv') }}"
+           class="btn btn-outline-success rounded-pill px-3 py-2 fw-semibold fs-7 d-flex align-items-center">
+            📥 Exportar CSV
+        </a>
+        <a href="{{ url_for('crm.kanban') }}"
+           class="btn btn-outline-primary rounded-pill px-3 py-2 fw-semibold fs-7 d-flex align-items-center">
+            📊 Vista Kanban
+        </a>
+        <a href="{{ url_for('crm.papelera') }}"
+           class="btn btn-outline-secondary rounded-pill px-3 py-2 fw-semibold fs-7 d-flex align-items-center position-relative">
+            🗑️ Papelera
+            {% if total_eliminados > 0 %}
+                <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger fs-8">
+                    {{ total_eliminados }}
+                </span>
+            {% endif %}
+        </a>
+        <a href="{{ url_for('crm.crear_cliente') }}"
+           class="btn btn-primary rounded-pill px-4 py-2 fw-semibold fs-7 d-flex align-items-center ms-2">
+            <span class="fs-5 me-2">+</span> Nuevo Cliente
+        </a>
+    </div>
+</div>
+
+<!-- Fix #16: Buscador + filtro de estado -->
+<div class="card shadow border-0 mb-3">
+    <div class="card-body py-3 px-4">
+        <div class="row g-2 align-items-center">
+            <div class="col-md-6">
+                <input type="text" id="buscador-clientes" class="form-control"
+                       placeholder="🔍 Buscar por nombre, email o teléfono..."
+                       oninput="filtrarClientes()">
+            </div>
+            <div class="col-md-3">
+                <select id="filtro-estado" class="form-select" onchange="filtrarClientes()">
+                    <option value="">Todos los estados</option>
+                    <option value="activo">Activo</option>
+                    <option value="prospecto">Prospecto</option>
+                    <option value="inactivo">Inactivo</option>
+                </select>
+            </div>
+            <div class="col-md-3 text-end">
+                <span id="contador-clientes" class="text-muted fs-7 fw-semibold">
+                    {{ clientes|length }} cliente(s)
+                </span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card shadow border-0">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle" id="tabla-clientes">
+                <thead>
+                    <tr>
+                        {% if current_user.rol == 'superadmin' %}
+                            <th>Empresa</th>
+                        {% endif %}
+                        <th>Nombre</th>
+                        <th>Email</th>
+                        <th>Teléfono</th>
+                        <th>Estado</th>
+                        <th class="text-end">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody id="tbody-clientes">
+                    {% for c in clientes %}
+                        <tr class="fila-cliente"
+                            data-nombre="{{ c.nombre | lower }}"
+                            data-email="{{ (c.email or '') | lower }}"
+                            data-telefono="{{ c.telefono or '' }}"
+                            data-estado="{{ c.estado | lower }}">
+                            {% if current_user.rol == 'superadmin' %}
+                                <td class="fw-semibold">{{ c.empresa.nombre if c.empresa else 'Sistema' }}</td>
+                            {% endif %}
+                            <td>
+                                <div class="fw-bold text-dark">{{ c.nombre }}</div>
+                            </td>
+                            <td>{{ c.email or '-' }}</td>
+                            <td>{{ c.telefono or '-' }}</td>
+                            <td>
+                                <span class="badge
+                                    {% if c.estado == 'activo' %}bg-success
+                                    {% elif c.estado == 'prospecto' %}bg-warning
+                                    {% else %}bg-danger{% endif %}">
+                                    {{ c.estado | capitalize }}
+                                </span>
+                            </td>
+                            <td class="text-end">
+                                <div class="d-inline-flex gap-2">
+                                    <a href="{{ url_for('crm.editar_cliente', id=c.id) }}"
+                                       class="btn btn-outline-primary btn-sm rounded-pill px-3 fs-8">
+                                        Editar
+                                    </a>
+                                    <form action="{{ url_for('crm.eliminar_cliente', id=c.id) }}"
+                                          method="POST" class="m-0"
+                                          onsubmit="return confirm('¿Seguro que deseas eliminar a {{ c.nombre }}?');">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                        <button type="submit" class="btn btn-outline-danger btn-sm rounded-pill px-3 fs-8">
+                                            Eliminar
+                                        </button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                    {% else %}
+                        <tr id="fila-vacia">
+                            <td colspan="{% if current_user.rol == 'superadmin' %}6{% else %}5{% endif %}"
+                                class="text-center py-5 text-muted">
+                                <div class="fs-1 mb-2">👥</div>
+                                No se encontraron clientes registrados.
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Fila que se muestra cuando el filtro no encuentra resultados -->
+<div id="sin-resultados" class="text-center py-5 text-muted" style="display:none!important">
+    <div class="fs-1 mb-2">🔍</div>
+    <p>No se encontraron clientes con ese criterio.</p>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Fix #16: Filtrado en tiempo real por nombre, email, teléfono y estado
+function filtrarClientes() {
+    const texto = document.getElementById('buscador-clientes').value.toLowerCase().trim();
+    const estado = document.getElementById('filtro-estado').value.toLowerCase();
+    const filas = document.querySelectorAll('.fila-cliente');
+    let visibles = 0;
+
+    filas.forEach(function(fila) {
+        const nombre = fila.dataset.nombre || '';
+        const email = fila.dataset.email || '';
+        const telefono = fila.dataset.telefono || '';
+        const est = fila.dataset.estado || '';
+
+        const coincideTexto = !texto ||
+            nombre.includes(texto) ||
+            email.includes(texto) ||
+            telefono.includes(texto);
+
+        const coincideEstado = !estado || est === estado;
+
+        if (coincideTexto && coincideEstado) {
+            fila.style.display = '';
+            visibles++;
+        } else {
+            fila.style.display = 'none';
+        }
+    });
+
+    document.getElementById('contador-clientes').textContent = visibles + ' cliente(s)';
+
+    const sinResultados = document.getElementById('sin-resultados');
+    if (sinResultados) {
+        sinResultados.style.display = visibles === 0 ? 'block' : 'none';
+    }
+}
+</script>
+{% endblock %}

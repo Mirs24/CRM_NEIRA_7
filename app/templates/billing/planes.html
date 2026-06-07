@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block title %}Planes y Suscripción - FlowCRM{% endblock %}
+
+{% block body %}
+<div class="mb-4">
+    <h2 class="font-outfit fw-bold text-dark m-0">Suscripción de la Empresa</h2>
+    <p class="text-muted fs-7 mb-0">Administra los límites y funcionalidades activos de tu tenant.</p>
+</div>
+
+<div class="row">
+    <!-- Información del Plan Activo -->
+    <div class="col-lg-4 mb-4">
+        <div class="card shadow p-4 border-start border-primary border-4 h-100">
+            <div class="card-body">
+                <h5 class="text-muted fw-semibold fs-7 text-uppercase mb-1">Estado de tu Inquilino</h5>
+                <h3 class="font-outfit fw-bold text-dark mb-4">{{ empresa.nombre }}</h3>
+                
+                <div class="mb-3">
+                    <span class="fs-7 text-muted d-block">Plan Activo:</span>
+                    <span class="badge bg-amber text-dark fs-7 px-3 py-1.5 fw-bold">{{ empresa.plan | upper }}</span>
+                </div>
+                <div class="mb-3">
+                    <span class="fs-7 text-muted d-block">Límite de Clientes:</span>
+                    <strong class="fs-5 text-dark">
+                        {% if empresa.plan == 'enterprise' %}Ilimitado{% else %}{{ empresa.limite_clientes }}{% endif %}
+                    </strong>
+                </div>
+                <div>
+                    <span class="fs-7 text-muted d-block">Acceso a API REST:</span>
+                    <span class="badge {% if empresa.plan in ['pro', 'enterprise'] %}bg-success{% else %}bg-danger{% endif %} fs-8">
+                        {% if empresa.plan in ['pro', 'enterprise'] %}Habilitado{% else %}Deshabilitado{% endif %}
+                    </span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Cambiar de Plan (Simulación) -->
+    <div class="col-lg-8 mb-4">
+        <div class="card shadow p-4 h-100">
+            <div class="card-body">
+                <h4 class="font-outfit fw-bold text-dark mb-4">Seleccionar Plan (Simulador SaaS)</h4>
+                
+                <form method="POST">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    
+                    <div class="row">
+                        <!-- Free Plan Card -->
+                        <div class="col-md-4 mb-3">
+                            <div class="card border p-3 h-100 text-center {% if empresa.plan == 'free' %}border-primary bg-light{% else %}border-light{% endif %}">
+                                <h5 class="fw-bold font-outfit text-dark mt-2">FREE</h5>
+                                <h3 class="fw-bold text-primary my-3">$0<span class="fs-7 text-muted">/mes</span></h3>
+                                <ul class="list-unstyled text-muted fs-8 mb-4">
+                                    <li class="mb-1">Límite: <strong>5 clientes</strong></li>
+                                    <li class="mb-1">Funcionalidades básicas</li>
+                                    <li class="text-decoration-line-through">API REST desactivada</li>
+                                </ul>
+                                <label class="btn btn-outline-primary btn-sm rounded-pill w-100 mt-auto">
+                                    <input type="radio" name="plan" value="free" class="d-none" {% if empresa.plan == 'free' %}checked{% endif %}>
+                                    {% if empresa.plan == 'free' %}Plan Activo{% else %}Seleccionar{% endif %}
+                                </label>
+                            </div>
+                        </div>
+
+                        <!-- Pro Plan Card -->
+                        <div class="col-md-4 mb-3">
+                            <div class="card border p-3 h-100 text-center {% if empresa.plan == 'pro' %}border-primary bg-light{% else %}border-light{% endif %}">
+                                <h5 class="fw-bold font-outfit text-dark mt-2">PRO</h5>
+                                <h3 class="fw-bold text-primary my-3">$49<span class="fs-7 text-muted">/mes</span></h3>
+                                <ul class="list-unstyled text-muted fs-8 mb-4">
+                                    <li class="mb-1">Límite: <strong>100 clientes</strong></li>
+                                    <li class="mb-1">Funcionalidades ampliadas</li>
+                                    <li class="mb-1"><strong>API REST habilitada</strong></li>
+                                </ul>
+                                <label class="btn btn-outline-primary btn-sm rounded-pill w-100 mt-auto">
+                                    <input type="radio" name="plan" value="pro" class="d-none" {% if empresa.plan == 'pro' %}checked{% endif %}>
+                                    {% if empresa.plan == 'pro' %}Plan Activo{% else %}Seleccionar{% endif %}
+                                </label>
+                            </div>
+                        </div>
+
+                        <!-- Enterprise Plan Card -->
+                        <div class="col-md-4 mb-3">
+                            <div class="card border p-3 h-100 text-center {% if empresa.plan == 'enterprise' %}border-primary bg-light{% else %}border-light{% endif %}">
+                                <h5 class="fw-bold font-outfit text-dark mt-2">ENTERPRISE</h5>
+                                <h3 class="fw-bold text-primary my-3">$199<span class="fs-7 text-muted">/mes</span></h3>
+                                <ul class="list-unstyled text-muted fs-8 mb-4">
+                                    <li class="mb-1">Clientes: <strong>Ilimitados</strong></li>
+                                    <li class="mb-1">Acceso total</li>
+                                    <li class="mb-1"><strong>API REST habilitada</strong></li>
+                                </ul>
+                                <label class="btn btn-outline-primary btn-sm rounded-pill w-100 mt-auto">
+                                    <input type="radio" name="plan" value="enterprise" class="d-none" {% if empresa.plan == 'enterprise' %}checked{% endif %}>
+                                    {% if empresa.plan == 'enterprise' %}Plan Activo{% else %}Seleccionar{% endif %}
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary w-100 py-2.5 fw-semibold mt-4">Confirmar Selección de Plan</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

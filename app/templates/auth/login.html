@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Iniciar Sesión{% endblock %}
+
+{% block body %}
+<div class="row justify-content-center align-items-center" style="min-height: 60vh;">
+    <div class="col-md-5 col-lg-4">
+        <div class="card shadow-lg p-3 card-hover">
+            <div class="card-body">
+                <h2 class="mb-4 text-center font-outfit fw-bold text-dark">Iniciar Sesión</h2>
+                <form method="POST">
+                    <!-- Token CSRF requerido por Flask-WTF -->
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold fs-7 text-muted">Email</label>
+                        <input type="email" class="form-control" name="email" required placeholder="usuario@ejemplo.com">
+                    </div>
+                    <div class="mb-4">
+                        <label class="form-label fw-semibold fs-7 text-muted">Contraseña</label>
+                        <input type="password" class="form-control" name="password" required minlength="6" placeholder="********">
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100 py-2.5 fw-semibold mb-2">Ingresar</button>
+                </form>
+                <p class="mt-3 text-center fs-7 text-muted">
+                    ¿No tienes una cuenta? <a href="{{ url_for('auth.registro') }}" class="text-primary fw-semibold text-decoration-none">Regístrate gratis</a>
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

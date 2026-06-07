@@ -1,0 +1,438 @@
+:root {
+
+    --primary: #2563eb;
+    --primary-dark: #1e40af;
+
+    --accent: #fbbf24;
+
+    --bg: #f1f5f9;
+
+    --card: rgba(255,255,255,.92);
+
+    --text: #1f2638;
+    --muted: #687b96;
+
+    --navbar: #1e2d4a;
+
+    --shadow: 0 20px 50px rgba(23, 22, 22, 0.08);
+
+    --radius: 18px;
+}
+
+body {
+
+    min-height: 100vh;
+
+    font-family: 'Inter', sans-serif;
+
+    color: var(--text);
+
+    background:
+        radial-gradient(circle at 10% 10%, rgba(51, 113, 247, 0.12), transparent 40%),
+        radial-gradient(circle at 90% 20%, rgba(251,191,36,.10), transparent 35%),
+        linear-gradient(180deg, #8fe7d4, #cdd3e4);
+}
+
+.navbar-custom {
+
+    background: linear-gradient(135deg, #adc0e4, #d3eee5) !important;
+
+    backdrop-filter: blur(25px);
+
+    -webkit-backdrop-filter: blur(25px);
+
+    border-bottom: 1px solid rgba(255,255,255,.08);
+
+    box-shadow: 0 10px 30px rgba(0,0,0,.3);
+
+    position: sticky;
+
+    top: 0;
+
+    z-index: 9999;
+}
+
+.navbar-custom,
+.navbar-custom .nav-link,
+.navbar-custom .navbar-brand,
+.navbar-custom span {
+
+    color: #e9efef !important;
+
+    opacity: 1 !important;
+
+    font-weight: 500;
+
+    text-shadow: 0 2px 10px rgba(51, 49, 49, 0.4);
+}
+
+.navbar-custom .nav-link {
+
+    position: relative;
+
+    color: rgba(46, 48, 49, 0.75) !important;
+
+    transition: .3s;
+}
+
+.navbar-custom .nav-link:hover {
+
+    color: #6492f5 !important;
+}
+
+.navbar-custom .nav-link::after {
+
+    content: "";
+
+    position: absolute;
+
+    left: 0;
+
+    bottom: -6px;
+
+    width: 0;
+
+    height: 2px;
+
+    background: var(--primary);
+
+    transition: .3s;
+}
+
+.navbar-custom .nav-link:hover::after {
+
+    width: 100%;
+}
+
+.navbar-custom .btn {
+
+    background: rgba(251,191,36,.12);
+
+    border: 1px solid rgba(92, 199, 174, 0.4);
+
+    color: var(--accent);
+
+    border-radius: 999px;
+
+    padding: 6px 14px;
+
+    transition: .3s;
+}
+
+.navbar-custom .btn:hover {
+
+    background: rgba(251,191,36,.2);
+
+    transform: translateY(-2px);
+}
+
+.card {
+
+    background: var(--card);
+
+    backdrop-filter: blur(20px);
+
+    border-radius: 22px;
+
+    border: 1px solid rgba(228, 241, 245, 0.6);
+
+    box-shadow: 0 15px 40px rgba(55, 59, 59, 0.06);
+
+    transition: .3s;
+
+    overflow: hidden;
+}
+
+.card:hover {
+
+    transform: translateY(-10px) scale(1.02);
+
+    box-shadow: 0 30px 70px rgba(37,99,235,.15);
+}
+
+.card::before {
+
+    content: "";
+
+    position: absolute;
+
+    top: 0;
+
+    left: 0;
+
+    width: 100%;
+
+    height: 4px;
+
+    background: linear-gradient(90deg, var(--primary), #6366f1, var(--accent));
+
+    opacity: 0;
+
+    transition: .3s;
+}
+
+.card:hover::before {
+
+    opacity: 1;
+}
+
+.kpi-card {
+
+    background: linear-gradient(180deg, #ada7a7, #6e6f70);
+
+    border-radius: 18px;
+
+    padding: 20px;
+
+    transition: .3s;
+}
+
+.kpi-card:hover {
+
+    transform: translateY(-8px);
+}
+
+.btn-primary {
+
+    background: var(--primary) !important;
+
+    border: none !important;
+
+    border-radius: 12px;
+}
+
+.btn-primary:hover {
+
+    transform: translateY(-2px);
+
+    box-shadow: 0 10px 25px rgba(37,99,235,.3);
+}
+
+.table {
+
+    background: rgba(255,255,255,.92);
+
+    border-radius: 16px;
+
+    overflow: hidden;
+}
+
+.table tbody tr:hover {
+
+    background: rgba(37,99,235,.06);
+
+    transform: scale(1.01);
+}
+
+.form-control,
+.form-select {
+
+    border-radius: 12px;
+
+    border: 1px solid #e2e8f0;
+
+    transition: .3s;
+}
+
+.form-control:focus {
+
+    border-color: var(--primary);
+
+    box-shadow: 0 0 0 3px rgba(37,99,235,.15);
+
+    transform: scale(1.01);
+}
+
+.pipeline-col {
+
+    background: rgba(255,255,255,.75);
+
+    backdrop-filter: blur(20px);
+
+    border-radius: 18px;
+
+    transition: .3s;
+}
+
+.pipeline-col:hover {
+
+    transform: translateY(-5px);
+
+    box-shadow: 0 20px 50px rgba(0,0,0,.08);
+}
+
+@keyframes fadeIn {
+
+    from {
+        opacity: 0;
+        transform: translateY(20px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.main-content {
+    animation: fadeIn .5s ease;
+}
+
+.dark-mode {
+
+    background: #0b1220;
+
+    color: #fff;
+}
+
+.dark-mode .card {
+
+    background: #111827;
+
+    color: #fff;
+}
+
+.dark-mode .table {
+
+    color: #fff;
+}
+
+.dark-mode .form-control,
+.dark-mode .form-select {
+
+    background: #1f2937;
+
+    color: white;
+
+    border-color: #374151;
+}
+
+
+
+/* Mejor contraste global sin afectar variables */
+body {
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+}
+
+/* =========================
+   NAVBAR FIX MODERNO
+========================= */
+
+.navbar-custom {
+
+    background: rgba(152, 160, 176, 0.75) !important;
+
+    backdrop-filter: blur(25px);
+    -webkit-backdrop-filter: blur(25px);
+
+    border-bottom: 1px solid rgba(255,255,255,0.10);
+
+    box-shadow: 0 10px 30px rgba(0,0,0,0.25);
+}
+
+.navbar-custom .nav-link,
+.navbar-custom .navbar-brand,
+.navbar-custom span {
+
+    color: #ffffff !important;
+
+    opacity: 1 !important;
+
+    text-shadow: 0 2px 10px rgba(0,0,0,0.5);
+}
+
+
+.navbar-custom .nav-link:hover {
+
+    color: #60a5fa !important;
+}
+
+
+
+.card {
+
+    border: 1px solid rgba(255,255,255,0.4) !important;
+
+    box-shadow: 0 20px 50px rgba(0,0,0,0.08) !important;
+
+    transition: all 0.25s ease;
+}
+
+.card:hover {
+
+    transform: translateY(-8px) scale(1.01) !important;
+
+    box-shadow: 0 30px 70px rgba(37,99,235,0.18) !important;
+}
+
+
+.kpi-card {
+
+    background: linear-gradient(135deg, #ffffff, #f1f5f9) !important;
+
+    border: 1px solid rgba(0,0,0,0.05);
+}
+
+
+
+.btn-primary {
+
+    box-shadow: 0 10px 25px rgba(37,99,235,0.25);
+}
+
+.btn-primary:hover {
+
+    box-shadow: 0 15px 35px rgba(37,99,235,0.35);
+}
+
+
+
+.table {
+
+    border-radius: 16px !important;
+
+    overflow: hidden;
+}
+
+.table tbody tr:hover {
+
+    background: rgba(37,99,235,0.05) !important;
+}
+
+
+
+.form-control,
+.form-select {
+
+    background: rgba(255,255,255,0.9);
+}
+
+.form-control:focus {
+
+    box-shadow: 0 0 0 4px rgba(37,99,235,0.15) !important;
+}
+
+
+
+.card,
+.kpi-card,
+.pipeline-col {
+
+    will-change: transform;
+}
+
+
+
+@media (max-width: 768px) {
+
+    .navbar-custom {
+
+        backdrop-filter: blur(20px);
+    }
+
+    .card {
+
+        transform: none !important;
+    }
+}

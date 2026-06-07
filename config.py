@@ -1,0 +1,75 @@
+import os
+# pyrefly: ignore [missing-import]
+from dotenv import load_dotenv
+
+# Carga las variables del archivo .env en desarrollo
+load_dotenv()
+
+class Config:
+    """Configuración base compartida por todos los entornos."""
+    # Seguridad: la SECRET_KEY DEBE definirse en variable de entorno.
+    # Si no está definida, lanzamos un error explícito para evitar deployments inseguros.
+    SECRET_KEY = os.environ.get("SECRET_KEY")
+    if not SECRET_KEY:
+        raise ValueError(
+            "ERROR: La variable de entorno SECRET_KEY no está definida. "
+            "Crea un archivo .env con SECRET_KEY=<clave-aleatoria-segura>. "
+            "Genera una con: python -c \"import secrets; print(secrets.token_hex(32))\""
+        )
+
+    SQLALCHEMY_DATABASE_URI = os.environ.get("DATABASE_URL") or "sqlite:///mini_crm.db"
+    SQLALCHEMY_TRACK_MODIFICATIONS = False
+
+    # Flask-Talisman: configuración de cabeceras de seguridad HTTP
+    TALISMAN_FORCE_HTTPS = os.environ.get("FORCE_HTTPS", "False").lower() == "true"
+    TALISMAN_CONTENT_SECURITY_POLICY = {
+        "default-src": "'self'",
+        "connect-src": [
+            "'self'",
+            "https://cdn.jsdelivr.net",
+        ],
+        "script-src": [
+            "'self'",
+            "https://cdn.jsdelivr.net",
+            "'unsafe-inline'",   # necesario para Bootstrap inline scripts
+        ],
+        "style-src": [
+            "'self'",
+            "https://cdn.jsdelivr.net",
+            "https://fonts.googleapis.com",
+            "'unsafe-inline'",
+        ],
+        "font-src": [
+            "'self'",
+            "https://fonts.gstatic.com",
+        ],
+        "img-src": ["'self'", "data:"],
+    }
+
+
+class DevelopmentConfig(Config):
+    """Configuración de desarrollo: debug activado, SQLite local."""
+    DEBUG = True
+    SQLALCHEMY_DATABASE_URI = (
+        os.environ.get("DATABASE_URL") or "sqlite:///mini_crm_dev.db"
+    )
+
+
+class ProductionConfig(Config):
+    """Configuración de producción: debug desactivado, PostgreSQL recomendado."""
+    DEBUG = False
+    # En producción, DATABASE_URL debe apuntar a PostgreSQL
+    SQLALCHEMY_DATABASE_URI = os.environ.get("DATABASE_URL") or "sqlite:///mini_crm.db"
+
+
+# Mapa de entornos para selección desde variable FLASK_ENV
+config_map = {
+    "development": DevelopmentConfig,
+    "production":  ProductionConfig,
+    "default":     DevelopmentConfig,
+}
+
+def get_config():
+    """Retorna la clase de configuración según FLASK_ENV."""
+    env = os.environ.get("FLASK_ENV", "development")
+    return config_map.get(env, DevelopmentConfig)

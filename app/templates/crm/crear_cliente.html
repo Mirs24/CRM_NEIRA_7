@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Nuevo Cliente {% endblock %}
+
+{% block body %}
+<div class="row justify-content-center">
+    <div class="col-md-8 col-lg-6">
+        <div class="card shadow p-4 card-hover">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center mb-4">
+                    <h2 class="font-outfit fw-bold text-dark m-0">Registrar Cliente</h2>
+                    <a href="{{ url_for('crm.listar_clientes') }}" class="btn btn-outline-secondary btn-sm py-1.5 px-3 rounded-pill fs-7 text-decoration-none">Volver</a>
+                </div>
+
+                <form method="POST">
+                    <!-- Token CSRF requerido por Flask-WTF -->
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                    {% if current_user.rol == 'superadmin' %}
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold fs-7 text-muted">Empresa (Inquilino)</label>
+                            <select class="form-select" name="empresa_id" required>
+                                <option value="">Selecciona un inquilino...</option>
+                                {% for emp in empresas %}
+                                    <option value="{{ emp.id }}">{{ emp.nombre }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    {% endif %}
+
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold fs-7 text-muted">Nombre Completo</label>
+                        <input type="text" class="form-control" name="nombre" required placeholder="Juan Pérez">
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold fs-7 text-muted">Correo Electrónico</label>
+                        <input type="email" class="form-control" name="email" placeholder="juan@ejemplo.com">
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold fs-7 text-muted">Teléfono</label>
+                        <input type="text" class="form-control" name="telefono" placeholder="+54 9 11 1234-5678">
+                    </div>
+
+                    <div class="mb-4">
+                        <label class="form-label fw-semibold fs-7 text-muted">Estado del Pipeline</label>
+                        <select class="form-select" name="estado">
+                            <option value="prospecto" selected>Prospecto</option>
+                            <option value="activo">Activo</option>
+                            <option value="inactivo">Inactivo</option>
+                        </select>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary w-100 py-2.5 fw-semibold">Guardar Cliente</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

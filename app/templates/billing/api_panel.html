@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}Configuración de API {% endblock %}
+
+{% block body %}
+<div class="mb-4">
+    <h2 class="font-outfit fw-bold text-dark m-0">Acceso a la API REST</h2>
+    <p class="text-muted fs-7 mb-0">Integra con tus propias aplicaciones externas utilizando cabeceras Bearer Token.</p>
+</div>
+
+<div class="row">
+    <!-- Panel del Token -->
+    <div class="col-lg-6 mb-4">
+        <div class="card shadow p-4 h-100">
+            <div class="card-body">
+                <h4 class="font-outfit fw-bold text-dark mb-3">Tu Token de Acceso</h4>
+                <p class="text-muted fs-7">Este token otorga acceso completo para administrar los clientes de tu inquilino. Manténlo seguro y no lo compartas.</p>
+                
+                {% if current_user.empresa.plan == 'free' %}
+                    <div class="alert alert-warning border-0 fs-7 mt-4" role="alert">
+                        <strong>⚠️ API Desactivada:</strong> Tu plan actual (Free) no incluye acceso a la API REST. Actualiza a un plan Pro o Enterprise para generar tu token.
+                    </div>
+                    <a href="{{ url_for('billing.gestionar_plan') }}" class="btn btn-primary w-100 py-2.5 fw-semibold mt-2 text-decoration-none text-center">Ver Planes de Suscripción</a>
+                {% else %}
+                    <div class="mb-4 mt-4">
+                        <label class="form-label fw-semibold fs-8 text-uppercase text-muted">Bearer Token Activo</label>
+                        <div class="input-group">
+                            <input type="text" class="form-control font-monospace fs-7 bg-light border-0" readonly value="{{ usuario.api_token or 'Aún no has generado ningún token.' }}" id="apiTokenInput">
+                            {% if usuario.api_token %}
+                                <button class="btn btn-outline-secondary" type="button" onclick="navigator.clipboard.writeText(document.getElementById('apiTokenInput').value); alert('¡Token copiado al portapapeles!');">Copiar</button>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <form method="POST">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="btn btn-primary w-100 py-2.5 fw-semibold">
+                            {% if usuario.api_token %}Regenerar Token Seguro{% else %}Generar Token Inicial{% endif %}
+                        </button>
+                    </form>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Documentación Básica -->
+    <div class="col-lg-6 mb-4">
+        <div class="card shadow p-4 h-100">
+            <div class="card-body">
+                <h4 class="font-outfit fw-bold text-dark mb-3">Guía de Uso Rápido</h4>
+                <p class="text-muted fs-7">Realiza llamadas HTTP con autorización Bearer para interactuar con tus datos:</p>
+                
+                <h6 class="fw-bold text-dark mt-4 mb-2">1. Obtener Clientes (GET)</h6>
+                <pre class="bg-light p-3 rounded text-dark fs-8 font-monospace" style="overflow-x: auto;">curl -X GET {{ request.host_url }}api/v1/clientes \
+  -H "Authorization: Bearer TU_TOKEN"</pre>
+
+                <h6 class="fw-bold text-dark mt-4 mb-2">2. Registrar Cliente (POST)</h6>
+                <pre class="bg-light p-3 rounded text-dark fs-8 font-monospace" style="overflow-x: auto;">curl -X POST {{ request.host_url }}api/v1/clientes \
+  -H "Authorization: Bearer TU_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"nombre": "Cliente Externo", "email": "contacto@cliente.com"}'</pre>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

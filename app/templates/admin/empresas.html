@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% block title %}Administrar Empresas{% endblock %}
+
+{% block body %}
+<div class="mb-4">
+    <h2 class="font-outfit fw-bold text-dark m-0">Inquilinos Registrados (SaaS)</h2>
+    <p class="text-muted fs-7 mb-0">Supervisa las organizaciones dadas de alta, sus planes y límites.</p>
+</div>
+
+<div class="card shadow border-0">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Nombre de la Empresa</th>
+                    
+                        <th>Plan</th>
+                        <th>Límite Clientes</th>
+                        <th>Fecha de Alta</th>
+                        <th class="text-end">Modificar</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for emp in empresas %}
+                        <tr>
+                            <td>#{{ emp.id }}</td>
+                            <td>
+                                <div class="fw-bold text-dark">{{ emp.nombre }}</div>
+                            </td>
+                            <td>
+                                <span class="badge 
+                                    {% if emp.plan == 'enterprise' %}bg-success
+                                    {% elif emp.plan == 'pro' %}bg-primary
+                                    {% else %}bg-secondary{% endif %}">
+                                    {{ emp.plan | upper }}
+                                </span>
+                            </td>
+                            <td class="fw-semibold">
+                                {% if emp.plan == 'enterprise' %}Ilimitado{% else %}{{ emp.limite_clientes }}{% endif %}
+                            </td>
+                            <td class="text-muted fs-7">
+                                {{ emp.fecha_creacion.strftime('%d/%m/%Y') if emp.fecha_creacion else '-' }}
+                            </td>
+                            <td class="text-end">
+                                <!-- Botón para abrir modal de edición -->
+                                <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-3 fs-8" data-bs-toggle="modal" data-bs-target="#editModal{{ emp.id }}">
+                                    Editar Plan
+                                </button>
+                            </td>
+                        </tr>
+                    {% else %}
+                        <tr>
+                            <td colspan="6" class="text-center py-5 text-muted">
+                                No hay empresas registradas en la base de datos.
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Modales de Edición de Empresa (renderizados fuera de la tabla para evitar conflictos de layout) -->
+{% for emp in empresas %}
+<div class="modal fade" id="editModal{{ emp.id }}" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header border-light bg-light py-3">
+                <h5 class="modal-title font-outfit fw-bold text-dark">Modificar Inquilino #{{ emp.id }}</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form action="{{ url_for('admin.editar_empresa', id=emp.id) }}" method="POST">
+                <div class="modal-body p-4">
+                    <!-- Token CSRF requerido por Flask-WTF -->
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold fs-7 text-muted">Nombre de la Empresa</label>
+                        <input type="text" class="form-control" name="nombre" value="{{ emp.nombre }}" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold fs-7 text-muted">Plan de Suscripción</label>
+                        <select class="form-select" name="plan">
+                            <option value="free" {% if emp.plan == 'free' %}selected{% endif %}>Free ($0/mes, límite 5)</option>
+                            <option value="pro" {% if emp.plan == 'pro' %}selected{% endif %}>Pro ($49/mes, límite 100)</option>
+                            <option value="enterprise" {% if emp.plan == 'enterprise' %}selected{% endif %}>Enterprise ($199/mes, ilimitado)</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold fs-7 text-muted">Límite de Clientes Personalizado</label>
+                        <input type="number" class="form-control" name="limite_clientes" value="{{ emp.limite_clientes }}" placeholder="Sobreescribir límite estándar">
+                        <span class="fs-8 text-muted">Dejar vacío para usar límites estándar según plan.</span>
+                    </div>
+                </div>
+                <div class="modal-footer border-light p-3 bg-light">
+                    <button type="button" class="btn btn-secondary btn-sm rounded-pill px-3" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-primary btn-sm rounded-pill px-4">Guardar Cambios</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endfor %}
+{% endblock %}

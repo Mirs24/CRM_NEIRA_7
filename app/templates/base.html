@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    {% block head_extra %}{% endblock %}
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}CORPORACION NEIRA S.A.C — CRM{% endblock %}</title>
+
+    <!-- SEO Meta Tags -->
+    <meta name="description" content="Sistema CRM para gestión de clientes, usuarios y reportes empresariales.">
+    <meta name="robots" content="noindex, nofollow">
+
+    <!-- Open Graph / Redes Sociales -->
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="{% block og_title %}CORPORACION NEIRA S.A.C — CRM{% endblock %}">
+    <meta property="og:description" content="Plataforma CRM multi-tenant para gestión profesional de clientes.">
+    <meta property="og:image" content="{{ url_for('static', filename='img/og-preview.png') if false else '' }}">
+
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='48' fill='%231a5fb4'/><rect x='25' y='56' width='10' height='20' rx='4' fill='%23dbeafe'/><rect x='41' y='36' width='10' height='40' rx='4' fill='%2360a5fa'/><rect x='57' y='20' width='10' height='56' rx='4' fill='%23ffffff'/><circle cx='73' cy='14' r='6' fill='%23f97316'/></svg>">
+    <link rel="shortcut icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='48' fill='%231a5fb4'/><rect x='25' y='56' width='10' height='20' rx='4' fill='%23dbeafe'/><rect x='41' y='36' width='10' height='40' rx='4' fill='%2360a5fa'/><rect x='57' y='20' width='10' height='56' rx='4' fill='%23ffffff'/><circle cx='73' cy='14' r='6' fill='%23f97316'/></svg>">
+
+    <!-- Google Fonts Inter & Outfit -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700&display=swap"
+        rel="stylesheet">
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet"
+        crossorigin="anonymous">
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/base.css') }}">
+</head>
+
+<body>
+
+    <nav class="navbar navbar-expand-lg navbar-custom navbar-glass py-3 shadow-sm">
+        <div class="container">
+            <a class="navbar-brand font-outfit"
+                href="{{ url_for('dashboard.index') if current_user.is_authenticated else url_for('auth.login') }}">
+                <span>🗂</span> CORPORACION NEIRA <span class="badge bg-amber text-dark fs-8 ms-1 fw-bold">S.A.C</span>
+            </a>
+            <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav"
+                aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav ms-auto align-items-lg-center">
+                    {% if current_user.is_authenticated %}
+                    <li class="nav-item"><a class="nav-link px-3" href="{{ url_for('dashboard.index') }}">Dashboard</a>
+                    </li>
+                    <li class="nav-item"><a class="nav-link px-3"
+                            href="{{ url_for('crm.listar_clientes') }}">Clientes</a></li>
+                    <!-- Fix #15: Solo admin y superadmin ven el menu de Usuarios -->
+                    {% if current_user.rol in ['admin', 'superadmin'] %}
+                    <li class="nav-item"><a class="nav-link px-3"
+                            href="{{ url_for('dashboard.listar_usuarios') }}">Usuarios</a></li>
+                    {% endif %}
+                    <li class="nav-item"><a class="nav-link px-3"
+                            href="{{ url_for('dashboard.reportes') }}">Reportes</a></li>
+
+                    <!-- Menú de Administración de Empresa / Facturación -->
+                    {% if current_user.rol in ['admin', 'superadmin'] and current_user.empresa_id %}
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle px-3" href="#" id="navbarBillingDropdown" role="button"
+                            data-bs-toggle="dropdown" aria-expanded="false">
+                            Empresa
+                        </a>
+                        <ul class="dropdown-menu dropdown-menu-end shadow border-0 py-2 mt-2"
+                            aria-labelledby="navbarBillingDropdown">
+                            <li><a class="dropdown-item py-2 px-4" href="{{ url_for('billing.gestionar_plan') }}">⚙️
+                                    Suscripción y Plan</a></li>
+                            <li><a class="dropdown-item py-2 px-4" href="{{ url_for('billing.api_panel') }}">🔑
+                                    Configuración API</a></li>
+                            <li><a class="dropdown-item py-2 px-4" href="{{ url_for('dashboard.auditoria') }}">📜
+                                    Auditoría de Empresa</a></li>
+                        </ul>
+                    </li>
+                    {% endif %}
+
+                    <!-- Menú del Superadmin (Gestión Global del SaaS) -->
+                    {% if current_user.rol == 'superadmin' %}
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle px-3 text-warning-custom fw-semibold" href="#"
+                            id="navbarAdminDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                            👑 Superadmin
+                        </a>
+                        <ul class="dropdown-menu dropdown-menu-end shadow border-0 py-2 mt-2"
+                            aria-labelledby="navbarAdminDropdown">
+                            <li><a class="dropdown-item py-2 px-4" href="{{ url_for('admin.listar_empresas') }}">🏢
+                                    Gestionar Empresas</a></li>
+                            <li><a class="dropdown-item py-2 px-4" href="{{ url_for('admin.ver_auditoria') }}">📜
+                                    Auditoría Global</a></li>
+                        </ul>
+                    </li>
+                    {% endif %}
+
+                    <li class="nav-item ms-lg-3 mt-3 mt-lg-0">
+                        <a class="btn btn-outline-amber w-100 fs-7 px-3 py-1.5 rounded-pill"
+                            href="{{ url_for('auth.logout') }}">
+                            Salir ({{ current_user.email.split('@')[0] }})
+                        </a>
+                    </li>
+                    {% else %}
+                    <li class="nav-item"><a class="nav-link px-3" href="{{ url_for('auth.login') }}">Iniciar Sesión</a>
+                    </li>
+                    <li class="nav-item mt-2 mt-lg-0 ms-lg-2">
+                        <a class="btn btn-amber text-dark w-100 fs-7 px-4 py-1.5 rounded-pill fw-semibold"
+                            href="{{ url_for('auth.registro') }}">
+                            Registrarse
+                        </a>
+                    </li>
+                    {% endif %}
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container py-5">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+        {% for category, message in messages %}
+        <div class="alert alert-{{ 'danger' if category == 'error' else category }} alert-dismissible fade show shadow-sm border-0 custom-alert"
+            role="alert">
+            <div class="d-flex align-items-center">
+                <span class="me-2 fs-5">
+                    {% if category == 'success' %}✅
+                    {% elif category == 'danger' or category == 'error' %}❌
+                    {% else %}ℹ️{% endif %}
+                </span>
+                <div>{{ message }}</div>
+            </div>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+        {% endfor %}
+        {% endif %}
+        {% endwith %}
+
+        {% block body %}{% endblock %}
+    </div>
+
+    <!-- Bootstrap 5 Bundle JS (includes Popper) -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"
+        crossorigin="anonymous"></script>
+    <script src="{{ url_for('static', filename='js/base.js') }}"></script>
+    {% block scripts %}{% endblock %}
+</body>
+
+</html>

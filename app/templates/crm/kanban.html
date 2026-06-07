@@ -1,0 +1,278 @@
+{% extends "base.html" %}
+{% block title %}Kanban - Clientes{% endblock %}
+
+{%- macro draw_card(c, status) -%}
+<div class="kanban-card border-start-{{ status }} mb-3" draggable="true" id="client-{{ c.id }}" data-id="{{ c.id }}">
+    <div class="d-flex justify-content-between align-items-start mb-2">
+        <h6 class="fw-bold text-dark mb-0 font-outfit">{{ c.nombre }}</h6>
+        <div class="dropdown">
+            <button class="btn btn-link text-muted p-0 fs-5 lh-1" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                ⋮
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end shadow border-0 py-2 fs-7">
+                <li><a class="dropdown-item py-2 px-3" href="{{ url_for('crm.editar_cliente', id=c.id) }}">⚙️ Editar</a></li>
+                <li>
+                    <form action="{{ url_for('crm.eliminar_cliente', id=c.id) }}" method="POST" class="m-0" onsubmit="return confirm('¿Seguro que deseas eliminar a este cliente?');">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="dropdown-item text-danger py-2 px-3">🗑️ Eliminar</button>
+                    </form>
+                </li>
+            </ul>
+        </div>
+    </div>
+    <div class="fs-7 text-muted mb-1"><span class="me-1">📧</span>{{ c.email or '-' }}</div>
+    <div class="fs-7 text-muted"><span class="me-1">📞</span>{{ c.telefono or '-' }}</div>
+    {% if current_user.rol == 'superadmin' %}
+        <div class="mt-2 pt-2 border-top fs-8 text-secondary">
+            🏢 {{ c.empresa.nombre if c.empresa else 'Sistema' }}
+        </div>
+    {% endif %}
+</div>
+{%- endmacro -%}
+
+{% block head_extra %}
+<style>
+    .kanban-board {
+        display: flex;
+        gap: 1.5rem;
+        overflow-x: auto;
+        padding-bottom: 1rem;
+    }
+    .kanban-column {
+        flex: 1;
+        min-width: 300px;
+        background-color: #f8fafc;
+        border-radius: 16px;
+        border: 1px solid #e2e8f0;
+        display: flex;
+        flex-direction: column;
+        max-height: 80vh;
+    }
+    .kanban-column-header {
+        padding: 1.25rem;
+        font-weight: 700;
+        font-size: 1rem;
+        border-bottom: 1px solid #e2e8f0;
+        border-top-left-radius: 16px;
+        border-top-right-radius: 16px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+    .kanban-column-body {
+        padding: 1rem;
+        flex: 1;
+        overflow-y: auto;
+        min-height: 450px;
+        transition: background-color 0.2s ease, border-color 0.2s ease;
+        border-bottom-left-radius: 16px;
+        border-bottom-right-radius: 16px;
+    }
+    .kanban-column-body.drag-hover {
+        background-color: #f1f5f9;
+        border: 2px dashed #3b82f6;
+    }
+    .kanban-card {
+        cursor: grab;
+        background-color: #ffffff;
+        border-radius: 12px;
+        border: 1px solid #e2e8f0;
+        padding: 1.25rem;
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+        transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .kanban-card:active {
+        cursor: grabbing;
+    }
+    .kanban-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+    }
+    .border-start-prospecto {
+        border-left: 5px solid #f59e0b !important;
+    }
+    .border-start-activo {
+        border-left: 5px solid #10b981 !important;
+    }
+    .border-start-inactivo {
+        border-left: 5px solid #ef4444 !important;
+    }
+    .badge-count {
+        background-color: #e2e8f0;
+        color: #475569;
+        font-size: 0.8rem;
+        padding: 0.25rem 0.6rem;
+        border-radius: 20px;
+        font-weight: 600;
+    }
+</style>
+{% endblock %}
+
+{% block body %}
+<!-- Contenedor flotante para alertas dinámicas AJAX -->
+<div id="alert-container" class="position-fixed top-0 end-0 p-3" style="z-index: 1100;"></div>
+
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
+    <div>
+        <h2 class="font-outfit fw-bold text-dark m-0">Pipeline de Clientes (Kanban)</h2>
+        <p class="text-muted fs-7 mb-0">Arrastra y suelta las tarjetas para actualizar el estado del pipeline comercial.</p>
+    </div>
+    <div class="d-flex gap-2 align-items-center">
+        <a href="{{ url_for('crm.listar_clientes') }}" class="btn btn-outline-primary rounded-pill px-3 py-2 fw-semibold fs-7 d-flex align-items-center">
+            📋 Vista Tabla
+        </a>
+        <a href="{{ url_for('crm.papelera') }}" class="btn btn-outline-secondary rounded-pill px-3 py-2 fw-semibold fs-7 d-flex align-items-center position-relative">
+            🗑️ Papelera
+            {% if total_eliminados > 0 %}
+                <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger fs-8">
+                    {{ total_eliminados }}
+                </span>
+            {% endif %}
+        </a>
+        <a href="{{ url_for('crm.crear_cliente') }}" class="btn btn-primary rounded-pill px-4 py-2 fw-semibold fs-7 d-flex align-items-center ms-2">
+            <span class="fs-5 me-2">+</span> Nuevo Cliente
+        </a>
+    </div>
+</div>
+
+<div class="kanban-board">
+    <!-- Columna Prospectos -->
+    <div class="kanban-column">
+        <div class="kanban-column-header bg-amber bg-opacity-10">
+            <span class="text-warning-custom font-outfit"><span class="me-2">💡</span>Prospecto</span>
+            <span class="badge-count" id="count-prospecto">0</span>
+        </div>
+        <div class="kanban-column-body" id="col-prospecto" data-status="prospecto">
+            {% for c in clientes if c.estado == 'prospecto' %}
+                {{ draw_card(c, 'prospecto') }}
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- Columna Activos -->
+    <div class="kanban-column">
+        <div class="kanban-column-header bg-success bg-opacity-10">
+            <span class="text-success font-outfit"><span class="me-2">✅</span>Activo</span>
+            <span class="badge-count" id="count-activo">0</span>
+        </div>
+        <div class="kanban-column-body" id="col-activo" data-status="activo">
+            {% for c in clientes if c.estado == 'activo' %}
+                {{ draw_card(c, 'activo') }}
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- Columna Inactivos -->
+    <div class="kanban-column">
+        <div class="kanban-column-header bg-danger bg-opacity-10">
+            <span class="text-danger font-outfit"><span class="me-2">❌</span>Inactivo</span>
+            <span class="badge-count" id="count-inactivos">0</span>
+        </div>
+        <div class="kanban-column-body" id="col-inactivo" data-status="inactivo">
+            {% for c in clientes if c.estado == 'inactivo' %}
+                {{ draw_card(c, 'inactivo') }}
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const cards = document.querySelectorAll('.kanban-card');
+        const columns = document.querySelectorAll('.kanban-column-body');
+        const csrfToken = "{{ csrf_token() }}";
+
+        // Función para actualizar los contadores de las columnas
+        function updateCounters() {
+            columns.forEach(col => {
+                const status = col.dataset.status;
+                const count = col.querySelectorAll('.kanban-card').length;
+                let targetId = 'count-prospecto';
+                if (status === 'activo') targetId = 'count-activo';
+                else if (status === 'inactivo') targetId = 'count-inactivos';
+                
+                document.getElementById(targetId).textContent = count;
+            });
+        }
+
+        updateCounters();
+
+        // Drag and Drop Events
+        cards.forEach(card => {
+            card.addEventListener('dragstart', (e) => {
+                e.dataTransfer.setData('text/plain', card.id);
+                card.style.opacity = '0.4';
+            });
+
+            card.addEventListener('dragend', () => {
+                card.style.opacity = '1';
+            });
+        });
+
+        columns.forEach(col => {
+            col.addEventListener('dragover', (e) => {
+                e.preventDefault();
+            });
+
+            col.addEventListener('dragenter', (e) => {
+                e.preventDefault();
+                col.classList.add('drag-hover');
+            });
+
+            col.addEventListener('dragleave', () => {
+                col.classList.remove('drag-hover');
+            });
+
+            col.addEventListener('drop', (e) => {
+                e.preventDefault();
+                col.classList.remove('drag-hover');
+                
+                const cardId = e.dataTransfer.getData('text/plain');
+                const card = document.getElementById(cardId);
+                
+                if (card) {
+                    const originalParent = card.parentElement;
+                    const nuevoEstado = col.dataset.status;
+                    const clienteId = card.dataset.id;
+
+                    // Mover visualmente en el DOM de inmediato
+                    col.appendChild(card);
+                    updateCounters();
+
+                    // Ajustar estilo del borde izquierdo según el nuevo estado
+                    card.className = card.className.replace(/border-start-(prospecto|activo|inactivo)/, `border-start-${nuevoEstado}`);
+
+                    // Enviar petición POST AJAX al servidor
+                    fetch(`/crm/clientes/cambiar_estado/${clienteId}`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-CSRFToken': csrfToken
+                        },
+                        body: JSON.stringify({ estado: nuevoEstado })
+                    })
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.status === 'success') {
+                            showAlert(`Cliente cambiado a ${nuevoEstado.toUpperCase()} con éxito.`, 'success');
+                        } else {
+                            // Revertir cambio en caso de error
+                            originalParent.appendChild(card);
+                            updateCounters();
+                            showAlert(data.message || 'Error al actualizar el estado.', 'danger');
+                        }
+                    })
+                    .catch(error => {
+                        console.error('Error:', error);
+                        originalParent.appendChild(card);
+                        updateCounters();
+                        showAlert('Error en la comunicación con el servidor.', 'danger');
+                    });
+                }
+            });
+        });
+    });
+</script>
+{% endblock %}
