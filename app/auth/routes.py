@@ -115,43 +115,48 @@ def login():
         email_raw = request.form.get("email", "").strip()
         password = request.form.get("password", "")
 
-        # Fix #9: Validar formato del email en login también
         email = _validar_email(email_raw)
         usuario = None
+
         if email:
             usuario = Usuario.query.filter_by(email=email).first()
 
+        # ✅ LOGIN CORRECTO
         if usuario and usuario.verify_password(password):
 
-    
-                SUPERADMIN_EMAIL = "superadmin@sistema.com"
+            # 🔥 SUPERADMIN GLOBAL
+            SUPERADMIN_EMAIL = "superadmin@sistema.com"
 
-        if usuario.email.lower() == SUPERADMIN_EMAIL.lower():
-        if usuario.rol != "superadmin":
-            usuario.rol = "superadmin"
-            db.session.commit()
+            if usuario.email.lower() == SUPERADMIN_EMAIL.lower():
+                if usuario.rol != "superadmin":
+                    usuario.rol = "superadmin"
+                    db.session.commit()
 
             login_user(usuario)
+
             registrar_auditoria(
-            "Inicio de sesión exitoso",
-        empresa_id=usuario.empresa_id
-    )
+                "Inicio de sesión exitoso",
+                empresa_id=usuario.empresa_id
+            )
 
-        flash("Bienvenido de nuevo.", "success")
+            flash("Bienvenido de nuevo.", "success")
 
-        next_page = request.args.get("next")
-        if not _es_url_segura(next_page):
-        next_page = url_for("dashboard.index")
+            next_page = request.args.get("next")
+            if not _es_url_segura(next_page):
+                next_page = url_for("dashboard.index")
 
             return redirect(next_page)
 
+        # ❌ LOGIN FALLIDO
         if usuario:
-            registrar_auditoria("Intento fallido de inicio de sesión", empresa_id=usuario.empresa_id)
+            registrar_auditoria(
+                "Intento fallido de inicio de sesión",
+                empresa_id=usuario.empresa_id
+            )
 
         flash("Email o contraseña incorrectos.", "danger")
 
     return render_template("auth/login.html")
-
 
 @auth_bp.route("/logout")
 @login_required
