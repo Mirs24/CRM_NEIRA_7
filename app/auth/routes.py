@@ -121,13 +121,12 @@ def login():
         if email:
             usuario = Usuario.query.filter_by(email=email).first()
 
-        # ✅ LOGIN CORRECTO
+       
         if usuario and usuario.verify_password(password):
 
-            # 🔥 SUPERADMIN GLOBAL
-            SUPERADMIN_EMAIL = "superadmin@sistema.com"
+            SUPERADMIN_EMAIL = "Email superadmin"  
 
-            if usuario.email.lower() == SUPERADMIN_EMAIL.lower():
+            if usuario.email.strip().lower() == SUPERADMIN_EMAIL.strip().lower():
                 if usuario.rol != "superadmin":
                     usuario.rol = "superadmin"
                     db.session.commit()
@@ -147,7 +146,7 @@ def login():
 
             return redirect(next_page)
 
-        # ❌ LOGIN FALLIDO
+       
         if usuario:
             registrar_auditoria(
                 "Intento fallido de inicio de sesión",
