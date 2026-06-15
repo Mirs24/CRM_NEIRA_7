@@ -179,36 +179,46 @@ def reportes():
     Genera reportes y métricas visuales. Carga reportes SaaS globales si es Superadmin.
     """
     if current_user.rol == "superadmin":
-        empresas = Empresa.query.all()
+        total_empresas = Empresa.query.count()
+        free_empresas = Empresa.query.filter_by(plan="free").count()
+        pro_empresas = Empresa.query.filter_by(plan="pro").count()
+        enterprise_empresas = Empresa.query.filter_by(plan="enterprise").count()
         planes_labels = ["Free", "Pro", "Enterprise"]
-        planes_data = [
-            sum(1 for e in empresas if e.plan == "free"),
-            sum(1 for e in empresas if e.plan == "pro"),
-            sum(1 for e in empresas if e.plan == "enterprise")
-        ]
+        planes_data = [free_empresas, pro_empresas, enterprise_empresas]
         return render_template(
             "dashboard/reportes.html",
             superadmin=True,
+            total_empresas=total_empresas,
+            free_empresas=free_empresas,
+            pro_empresas=pro_empresas,
+            enterprise_empresas=enterprise_empresas,
             planes_labels=planes_labels,
-            planes_data=planes_data
+            planes_data=planes_data,
+            has_saas_data=any(planes_data)
         )
 
-    clientes = Cliente.query.filter_by(empresa_id=current_user.empresa_id).all()
-    usuarios = Usuario.query.filter_by(empresa_id=current_user.empresa_id).all()
+    activos = Cliente.query.filter_by(empresa_id=current_user.empresa_id, estado="activo").count()
+    prospectos = Cliente.query.filter_by(empresa_id=current_user.empresa_id, estado="prospecto").count()
+    usuarios_normales = Usuario.query.filter_by(empresa_id=current_user.empresa_id, rol="usuario").count()
+    usuarios_admin = Usuario.query.filter_by(empresa_id=current_user.empresa_id, rol="admin").count()
+    total_clientes = activos + prospectos
+    total_usuarios = usuarios_normales + usuarios_admin
 
     return render_template(
         "dashboard/reportes.html",
         superadmin=False,
+        total_clientes=total_clientes,
+        activos=activos,
+        prospectos=prospectos,
+        total_usuarios=total_usuarios,
+        usuarios_normales=usuarios_normales,
+        usuarios_admin=usuarios_admin,
         clientes_labels=["Activos", "Prospectos"],
-        clientes_data=[
-            sum(1 for c in clientes if c.estado == "activo"),
-            sum(1 for c in clientes if c.estado == "prospecto")
-        ],
+        clientes_data=[activos, prospectos],
         usuarios_labels=["Usuario", "Admin"],
-        usuarios_data=[
-            sum(1 for u in usuarios if u.rol == "usuario"),
-            sum(1 for u in usuarios if u.rol == "admin")
-        ]
+        usuarios_data=[usuarios_normales, usuarios_admin],
+        has_clientes_data=total_clientes > 0,
+        has_usuarios_data=total_usuarios > 0
     )
 
 @dashboard_bp.route("/auditoria")
