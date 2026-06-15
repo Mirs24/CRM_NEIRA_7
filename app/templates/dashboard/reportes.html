@@ -7,33 +7,127 @@
     <p class="text-muted fs-7 mb-0">Monitorea el comportamiento y distribución de tus datos en tiempo real.</p>
 </div>
 
-<div class="row">
+<div class="row gy-4">
     {% if superadmin %}
-        <div class="col-md-8 mx-auto mb-4">
-            <div class="card shadow p-4">
-                <h5 class="text-center font-outfit fw-bold text-dark mb-4">Empresas por Plan Activo (SaaS)</h5>
-                <div style="max-height: 400px; position: relative;">
-                    <canvas id="saasPlanesChart"></canvas>
+    <div class="col-12">
+        <div class="row g-3">
+            <div class="col-sm-6 col-xl-3">
+                <div class="card p-4 shadow-sm metric-card h-100">
+                    <div class="text-uppercase text-muted fs-8 mb-2">Total Empresas</div>
+                    <div class="fw-bold display-6">{{ total_empresas }}</div>
+                    <small class="text-muted">Empresas activas en SaaS</small>
+                </div>
+            </div>
+            <div class="col-sm-6 col-xl-3">
+                <div class="card p-4 shadow-sm metric-card h-100">
+                    <div class="text-uppercase text-muted fs-8 mb-2">Planes Free</div>
+                    <div class="fw-bold display-6">{{ free_empresas }}</div>
+                    <small class="text-muted">Clientes con plan Free</small>
+                </div>
+            </div>
+            <div class="col-sm-6 col-xl-3">
+                <div class="card p-4 shadow-sm metric-card h-100">
+                    <div class="text-uppercase text-muted fs-8 mb-2">Planes Pro</div>
+                    <div class="fw-bold display-6">{{ pro_empresas }}</div>
+                    <small class="text-muted">Clientes con plan Pro</small>
+                </div>
+            </div>
+            <div class="col-sm-6 col-xl-3">
+                <div class="card p-4 shadow-sm metric-card h-100">
+                    <div class="text-uppercase text-muted fs-8 mb-2">Planes Enterprise</div>
+                    <div class="fw-bold display-6">{{ enterprise_empresas }}</div>
+                    <small class="text-muted">Clientes con plan Enterprise</small>
                 </div>
             </div>
         </div>
+    </div>
+
+    <div class="col-12">
+        <div class="card shadow p-4">
+            <div class="d-flex align-items-center justify-content-between mb-4">
+                <div>
+                    <h5 class="font-outfit fw-bold text-dark mb-1">Empresas por Plan Activo (SaaS)</h5>
+                    <p class="text-muted fs-7 mb-0">Distribución de planes dentro de la plataforma.</p>
+                </div>
+            </div>
+
+            {% if has_saas_data %}
+            <div style="height: 420px; position: relative;">
+                <canvas id="saasPlanesChart"></canvas>
+            </div>
+            {% else %}
+            <div class="alert alert-info mb-0">No hay datos de planes disponibles para mostrar.</div>
+            {% endif %}
+        </div>
+    </div>
     {% else %}
-        <div class="col-md-6 mb-4">
-            <div class="card shadow p-4 h-100">
-                <h5 class="text-center font-outfit fw-bold text-dark mb-4">Clientes por Estado</h5>
-                <div style="max-height: 350px; position: relative;">
-                    <canvas id="clientesChart"></canvas>
+    <div class="col-12">
+        <div class="row g-3">
+            <div class="col-sm-6 col-xl-3">
+                <div class="card p-4 shadow-sm metric-card h-100">
+                    <div class="text-uppercase text-muted fs-8 mb-2">Total Clientes</div>
+                    <div class="fw-bold display-6">{{ total_clientes }}</div>
+                    <small class="text-muted">Clientes de tu empresa</small>
+                </div>
+            </div>
+            <div class="col-sm-6 col-xl-3">
+                <div class="card p-4 shadow-sm metric-card h-100">
+                    <div class="text-uppercase text-muted fs-8 mb-2">Clientes Activos</div>
+                    <div class="fw-bold display-6">{{ activos }}</div>
+                    <small class="text-muted">Clientes activos para seguimiento</small>
+                </div>
+            </div>
+            <div class="col-sm-6 col-xl-3">
+                <div class="card p-4 shadow-sm metric-card h-100">
+                    <div class="text-uppercase text-muted fs-8 mb-2">Prospectos</div>
+                    <div class="fw-bold display-6">{{ prospectos }}</div>
+                    <small class="text-muted">Oportunidades en la canalización</small>
+                </div>
+            </div>
+            <div class="col-sm-6 col-xl-3">
+                <div class="card p-4 shadow-sm metric-card h-100">
+                    <div class="text-uppercase text-muted fs-8 mb-2">Total Usuarios</div>
+                    <div class="fw-bold display-6">{{ total_usuarios }}</div>
+                    <small class="text-muted">Usuarios activos en la empresa</small>
                 </div>
             </div>
         </div>
-        <div class="col-md-6 mb-4">
-            <div class="card shadow p-4 h-100">
-                <h5 class="text-center font-outfit fw-bold text-dark mb-4">Usuarios por Rol</h5>
-                <div style="max-height: 350px; position: relative;">
-                    <canvas id="usuariosChart"></canvas>
+    </div>
+
+    <div class="col-lg-7">
+        <div class="card shadow p-4 h-100">
+            <div class="d-flex align-items-center justify-content-between mb-4">
+                <div>
+                    <h5 class="font-outfit fw-bold text-dark mb-1">Clientes por Estado</h5>
+                    <p class="text-muted fs-7 mb-0">Estado actual de tus clientes dentro del embudo.</p>
                 </div>
             </div>
+            {% if has_clientes_data %}
+            <div style="height: 420px; position: relative;">
+                <canvas id="clientesChart"></canvas>
+            </div>
+            {% else %}
+            <div class="alert alert-info mb-0">No hay clientes registrados en tu empresa.</div>
+            {% endif %}
         </div>
+    </div>
+    <div class="col-lg-5">
+        <div class="card shadow p-4 h-100">
+            <div class="d-flex align-items-center justify-content-between mb-4">
+                <div>
+                    <h5 class="font-outfit fw-bold text-dark mb-1">Usuarios por Rol</h5>
+                    <p class="text-muted fs-7 mb-0">Composición de usuarios dentro de tu equipo.</p>
+                </div>
+            </div>
+            {% if has_usuarios_data %}
+            <div style="height: 420px; position: relative;">
+                <canvas id="usuariosChart"></canvas>
+            </div>
+            {% else %}
+            <div class="alert alert-info mb-0">No hay usuarios activos en tu empresa para mostrar.</div>
+            {% endif %}
+        </div>
+    </div>
     {% endif %}
 </div>
 {% endblock %}
@@ -42,119 +136,127 @@
 <!-- Chart.js de CDN -->
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
-// Configuración de fuentes y defaults globales de Chart.js para que luzca A1
 Chart.defaults.font.family = "'Inter', sans-serif";
 Chart.defaults.font.size = 12;
 Chart.defaults.color = '#64748b';
 
 {% if superadmin %}
-    new Chart(document.getElementById('saasPlanesChart'), {
-        type: 'bar',
-        data: {
-            labels: {{ planes_labels|tojson }},
-            datasets: [{
-                label: 'Número de Empresas',
-                data: {{ planes_data|tojson }},
-                backgroundColor: [
-                    'rgba(99, 102, 241, 0.75)',  // Indigo
-                    'rgba(245, 158, 11, 0.75)',  // Amber
-                    'rgba(16, 185, 129, 0.75)'   // Emerald
-                ],
-                borderColor: [
-                    '#6366f1',
-                    '#f59e0b',
-                    '#10b981'
-                ],
-                borderWidth: 2,
-                borderRadius: 8
-            }]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: {
-                legend: { display: false }
+    const saasPlaneElement = document.getElementById('saasPlanesChart');
+    if (saasPlaneElement) {
+        new Chart(saasPlaneElement.getContext('2d'), {
+            type: 'bar',
+            data: {
+                labels: {{ planes_labels|tojson }},
+                datasets: [{
+                    label: 'Número de Empresas',
+                    data: {{ planes_data|tojson }},
+                    backgroundColor: [
+                        'rgba(99, 102, 241, 0.85)',
+                        'rgba(245, 158, 11, 0.85)',
+                        'rgba(16, 185, 129, 0.85)'
+                    ],
+                    borderColor: [
+                        '#6366f1',
+                        '#f59e0b',
+                        '#10b981'
+                    ],
+                    borderWidth: 2,
+                    borderRadius: 10
+                }]
             },
-            scales: {
-                y: {
-                    beginAtZero: true,
-                    ticks: { stepSize: 1 },
-                    grid: { color: '#f1f5f9' }
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false }
                 },
-                x: {
-                    grid: { display: false }
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        ticks: { stepSize: 1 },
+                        grid: { color: '#f1f5f9' }
+                    },
+                    x: {
+                        grid: { display: false }
+                    }
                 }
             }
-        }
-    });
+        });
+    }
 {% else %}
-    new Chart(document.getElementById('clientesChart'), {
-        type: 'bar',
-        data: {
-            labels: {{ clientes_labels|tojson }},
-            datasets: [{
-                label: 'Clientes',
-                data: {{ clientes_data|tojson }},
-                backgroundColor: [
-                    'rgba(16, 185, 129, 0.75)',  // Emerald (Activo)
-                    'rgba(245, 158, 11, 0.75)'   // Amber (Prospecto)
-                ],
-                borderColor: [
-                    '#10b981',
-                    '#f59e0b'
-                ],
-                borderWidth: 2,
-                borderRadius: 8
-            }]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: {
-                legend: { display: false }
+    const clientesElement = document.getElementById('clientesChart');
+    if (clientesElement) {
+        new Chart(clientesElement.getContext('2d'), {
+            type: 'bar',
+            data: {
+                labels: {{ clientes_labels|tojson }},
+                datasets: [{
+                    label: 'Clientes',
+                    data: {{ clientes_data|tojson }},
+                    backgroundColor: [
+                        'rgba(16, 185, 129, 0.85)',
+                        'rgba(245, 158, 11, 0.85)'
+                    ],
+                    borderColor: [
+                        '#10b981',
+                        '#f59e0b'
+                    ],
+                    borderWidth: 2,
+                    borderRadius: 10
+                }]
             },
-            scales: {
-                y: {
-                    beginAtZero: true,
-                    ticks: { stepSize: 1 },
-                    grid: { color: '#f1f5f9' }
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false }
                 },
-                x: {
-                    grid: { display: false }
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        ticks: { stepSize: 1 },
+                        grid: { color: '#f1f5f9' }
+                    },
+                    x: {
+                        grid: { display: false }
+                    }
                 }
             }
-        }
-    });
+        });
+    }
 
-    new Chart(document.getElementById('usuariosChart'), {
-        type: 'doughnut',
-        data: {
-            labels: {{ usuarios_labels|tojson }},
-            datasets: [{
-                data: {{ usuarios_data|tojson }},
-                backgroundColor: [
-                    'rgba(59, 130, 246, 0.75)',  // Blue (Usuario)
-                    'rgba(99, 102, 241, 0.75)'   // Indigo (Admin)
-                ],
-                borderColor: [
-                    '#3b82f6',
-                    '#6366f1'
-                ],
-                borderWidth: 2
-            }]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: {
-                legend: {
-                    position: 'bottom',
-                    labels: { boxWidth: 12, padding: 15 }
-                }
+    const usuariosElement = document.getElementById('usuariosChart');
+    if (usuariosElement) {
+        new Chart(usuariosElement.getContext('2d'), {
+            type: 'doughnut',
+            data: {
+                labels: {{ usuarios_labels|tojson }},
+                datasets: [{
+                    data: {{ usuarios_data|tojson }},
+                    backgroundColor: [
+                        'rgba(59, 130, 246, 0.85)',
+                        'rgba(99, 102, 241, 0.85)'
+                    ],
+                    borderColor: [
+                        '#3b82f6',
+                        '#6366f1'
+                    ],
+                    borderWidth: 2
+                }]
             },
-            cutout: '65%'
-        }
-    });
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: 'bottom',
+                        labels: { boxWidth: 12, padding: 15 }
+                    }
+                },
+                cutout: '65%'
+            }
+        });
+    }
 {% endif %}
 </script>
 {% endblock %}
