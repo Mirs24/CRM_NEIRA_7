@@ -21,13 +21,8 @@ def registrar_auditoria(accion, empresa_id=None):
             if not empresa_id:
                 empresa_id = current_user.empresa_id
 
-        # Capturar IP real considerando proxies (X-Forwarded-For)
-        ip_address = None
-        if request:
-            ip_address = request.headers.get("X-Forwarded-For", request.remote_addr)
-            # X-Forwarded-For puede ser una lista "ip1, ip2" — tomar solo la primera
-            if ip_address and "," in ip_address:
-                ip_address = ip_address.split(",")[0].strip()
+        # Capturar IP real (el middleware ProxyFix se encarga de procesar X-Forwarded-For de forma segura)
+        ip_address = request.remote_addr if request else None
 
         log = Auditoria(
             usuario_id=usuario_id,

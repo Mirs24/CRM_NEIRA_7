@@ -1,10 +1,11 @@
 import logging
 import secrets
-from flask import Blueprint, render_template, request, redirect, url_for, flash
+from flask import Blueprint, render_template, request, redirect, url_for, flash, session
 from flask_login import login_required, current_user
 from app.models import db
 from app.utils.permissions import role_required
 from app.utils.auditoria import registrar_auditoria
+import hashlib
 
 logger = logging.getLogger(__name__)
 
@@ -53,16 +54,21 @@ def gestionar_plan():
 def api_panel():
     """
     Panel para ver y regenerar el Bearer Token de API REST del usuario.
+    Guarda los tokens de forma segura con hashing SHA-256 en la base de datos.
     """
     usuario = current_user
 
-    # Fix: superadmin sin empresa — mostrar igual el panel de token
     if request.method == "POST":
-        nuevo_token = secrets.token_hex(24)
-        usuario.api_token = nuevo_token
+        raw_token = "cn_" + secrets.token_hex(24)
+        usuario.api_token = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
         db.session.commit()
         registrar_auditoria("Regeneró Token de acceso a API REST", empresa_id=usuario.empresa_id)
         flash("Se ha regenerado tu Token de API REST con éxito.", "success")
+        
+        session["one_time_token"] = raw_token
         return redirect(url_for("billing.api_panel"))
 
-    return render_template("billing/api_panel.html", usuario=usuario)
+    # Extraer el token de un solo uso de la sesión para que no se quede guardado
+    one_time_token = session.pop("one_time_token", None)
+
+    return render_template("billing/api_panel.html", usuario=usuario, one_time_token=one_time_token)

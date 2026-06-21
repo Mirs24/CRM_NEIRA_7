@@ -12,6 +12,10 @@ from .billing.routes import billing_bp
 def create_app():
     app = Flask(__name__)
 
+    # Aplicar ProxyFix para confiar de forma segura en cabeceras del proxy inverso (e.g. Render)
+    from werkzeug.middleware.proxy_fix import ProxyFix
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_prefix=1)
+
     # ── Carga de configuración según entorno ──────────────────────────────
     from config import get_config
     app.config.from_object(get_config())
