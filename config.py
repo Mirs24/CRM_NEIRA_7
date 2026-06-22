@@ -43,7 +43,11 @@ class Config:
             "'self'",
             "https://fonts.gstatic.com",
         ],
-        "img-src": ["'self'", "data:"],
+        "img-src": [
+            "'self'",
+            "data:",
+            "https://images.unsplash.com",
+        ],
     }
 
 
