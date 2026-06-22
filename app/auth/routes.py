@@ -127,7 +127,7 @@ def login():
 
             SUPERADMIN_EMAIL = os.environ.get(
                 "SUPERADMIN_EMAIL",
-                "Administracion@sistema.com"
+                "Administracion"
             )
 
             if usuario.email.strip().casefold() == SUPERADMIN_EMAIL.strip().casefold():
