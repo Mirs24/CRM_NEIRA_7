@@ -126,7 +126,7 @@ def login():
 
             SUPERADMIN_EMAIL = "Administracion@sistema.com"  
 
-            if usuario.email.strip().lower() == Administracion123.strip().lower():
+            if usuario.email.strip().lower() == Administracion@sistema.com.strip().lower():
                 if usuario.rol != "superadmin":
                     usuario.rol = "superadmin"
                     db.session.commit()
