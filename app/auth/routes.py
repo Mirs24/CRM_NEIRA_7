@@ -1,4 +1,5 @@
 import logging
+import os
 from flask import Blueprint, render_template, request, redirect, url_for, flash
 from flask_login import login_user, logout_user, login_required, current_user
 from urllib.parse import urlparse
@@ -124,9 +125,12 @@ def login():
        
         if usuario and usuario.verify_password(password):
 
-            SUPERADMIN_EMAIL = "Email superadmin"  
+            SUPERADMIN_EMAIL = os.environ.get(
+                "SUPERADMIN_EMAIL",
+                "Administracion@sistema.com"
+            )
 
-            if usuario.email.strip().lower() == SUPERADMIN_EMAIL.strip().lower():
+            if usuario.email.strip().casefold() == SUPERADMIN_EMAIL.strip().casefold():
                 if usuario.rol != "superadmin":
                     usuario.rol = "superadmin"
                     db.session.commit()
