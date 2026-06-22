@@ -124,9 +124,9 @@ def login():
        
         if usuario and usuario.verify_password(password):
 
-            SUPERADMIN_EMAIL = "Administracion@sistema.com"  
+            SUPERADMIN_EMAIL = "Email superadmin"  
 
-            if usuario.email.strip().lower() == Administracion@sistema.com.strip().lower():
+            if usuario.email.strip().lower() == SUPERADMIN_EMAIL.strip().lower():
                 if usuario.rol != "superadmin":
                     usuario.rol = "superadmin"
                     db.session.commit()
