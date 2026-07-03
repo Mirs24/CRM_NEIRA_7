@@ -11,9 +11,9 @@ class Empresa(db.Model):
     limite_clientes = db.Column(db.Integer, nullable=False, default=5)
     fecha_creacion = db.Column(db.DateTime, default=datetime.utcnow)
 
-    usuarios = db.relationship("Usuario", backref="empresa", lazy=True)
-    clientes = db.relationship("Cliente", backref="empresa", lazy=True)
-    auditorias = db.relationship("Auditoria", backref="empresa", lazy=True)
+    usuarios = db.relationship("Usuario", backref="empresa", lazy=True, cascade="all, delete-orphan")
+    clientes = db.relationship("Cliente", backref="empresa", lazy=True, cascade="all, delete-orphan")
+    auditorias = db.relationship("Auditoria", backref="empresa", lazy=True, cascade="all, delete-orphan")
 
     def __repr__(self):
         return f"<Empresa {self.nombre}>"

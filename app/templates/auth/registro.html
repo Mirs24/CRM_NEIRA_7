@@ -68,7 +68,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script>
+<script nonce="{{ csp_nonce() }}">
     // Validación en tiempo real de coincidencia de contraseñas
     const pass = document.getElementById('reg-password');
     const confirm = document.getElementById('confirm-password');

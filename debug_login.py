@@ -22,7 +22,7 @@ if match:
         follow_redirects=True,
     )
     print('POST status:', post.status_code)
-    print('POST final URL:', post.request.path_url)
+    print('POST final URL:', post.request.path)
     print('POST contains dashboard?', 'Dashboard' in post.text or 'dashboard' in post.text.lower())
     print('POST contains login page?', 'Iniciar Sesión' in post.text)
     print('Response snippet:', post.text[:1500])

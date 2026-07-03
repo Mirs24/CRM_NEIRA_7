@@ -138,7 +138,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script>
+<script nonce="{{ csp_nonce() }}">
 // Fix #16: Filtrado en tiempo real por nombre, email, teléfono y estado
 function filtrarClientes() {
     const texto = document.getElementById('buscador-clientes').value.toLowerCase().trim();

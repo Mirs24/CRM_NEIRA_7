@@ -17,7 +17,10 @@ class Config:
             "Genera una con: python -c \"import secrets; print(secrets.token_hex(32))\""
         )
 
-    SQLALCHEMY_DATABASE_URI = os.environ.get("DATABASE_URL") or "sqlite:///mini_crm.db"
+    _db_url = os.environ.get("DATABASE_URL")
+    if _db_url and _db_url.startswith("postgres://"):
+        _db_url = _db_url.replace("postgres://", "postgresql://", 1)
+    SQLALCHEMY_DATABASE_URI = _db_url or "sqlite:///mini_crm.db"
     SQLALCHEMY_TRACK_MODIFICATIONS = False
 
     # Flask-Talisman: configuración de cabeceras de seguridad HTTP
@@ -62,8 +65,17 @@ class DevelopmentConfig(Config):
 class ProductionConfig(Config):
     """Configuración de producción: debug desactivado, PostgreSQL recomendado."""
     DEBUG = False
-    # En producción, DATABASE_URL debe apuntar a PostgreSQL
-    SQLALCHEMY_DATABASE_URI = os.environ.get("DATABASE_URL") or "sqlite:///mini_crm.db"
+    
+    # En producción, DATABASE_URL debe estar definida obligatoriamente
+    _prod_db_url = os.environ.get("DATABASE_URL")
+    if not _prod_db_url:
+        raise ValueError(
+            "ERROR: La variable de entorno DATABASE_URL no está definida en el entorno de producción. "
+            "Configure una base de datos PostgreSQL para evitar pérdida de datos en contenedores efímeros."
+        )
+    if _prod_db_url.startswith("postgres://"):
+        _prod_db_url = _prod_db_url.replace("postgres://", "postgresql://", 1)
+    SQLALCHEMY_DATABASE_URI = _prod_db_url
 
 
 # Mapa de entornos para selección desde variable FLASK_ENV

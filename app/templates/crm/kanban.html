@@ -4,7 +4,7 @@
 {%- macro draw_card(c, status) -%}
 <div class="kanban-card border-start-{{ status }} mb-3" draggable="true" id="client-{{ c.id }}" data-id="{{ c.id }}">
     <div class="d-flex justify-content-between align-items-start mb-2">
-        <h6 class="fw-bold text-dark mb-0 font-outfit">{{ c.nombre }}</h6>
+        <h6 class="fw-bold mb-0 font-outfit kanban-card-title">{{ c.nombre }}</h6>
         <div class="dropdown">
             <button class="btn btn-link text-muted p-0 fs-5 lh-1" type="button" data-bs-toggle="dropdown" aria-expanded="false">
                 ⋮
@@ -41,19 +41,20 @@
     .kanban-column {
         flex: 1;
         min-width: 300px;
-        background-color: rgba(20, 20, 26, 0.55);
+        background-color: rgba(255, 255, 255, 0.45);
+        border: 1px solid rgba(15, 23, 42, 0.08);
         border-radius: 16px;
-        border: 1px solid rgba(255, 255, 255, 0.07);
         display: flex;
         flex-direction: column;
         max-height: 80vh;
         backdrop-filter: blur(15px);
+        box-shadow: 0 8px 32px rgba(31, 38, 135, 0.03);
     }
     .kanban-column-header {
         padding: 1.25rem;
         font-weight: 700;
         font-size: 1rem;
-        border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+        border-bottom: 1px solid rgba(15, 23, 42, 0.08);
         border-top-left-radius: 16px;
         border-top-right-radius: 16px;
         display: flex;
@@ -70,25 +71,28 @@
         border-bottom-right-radius: 16px;
     }
     .kanban-column-body.drag-hover {
-        background-color: rgba(229, 9, 20, 0.08);
-        border: 2px dashed var(--primary);
+        background-color: rgba(37, 99, 235, 0.05) !important;
+        border: 2px dashed var(--primary) !important;
     }
     .kanban-card {
         cursor: grab;
-        background-color: rgba(30, 30, 38, 0.7);
+        background-color: rgba(255, 255, 255, 0.95);
         border-radius: 12px;
-        border: 1px solid rgba(255, 255, 255, 0.06);
+        border: 1px solid rgba(15, 23, 42, 0.06);
         padding: 1.25rem;
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+        box-shadow: 0 4px 12px rgba(15, 23, 42, 0.04);
         transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.25s ease, border-color 0.25s ease;
     }
     .kanban-card:active {
         cursor: grabbing;
     }
     .kanban-card:hover {
-        transform: translateY(-4px) scale(1.02);
-        box-shadow: 0 12px 24px rgba(0, 0, 0, 0.6), 0 0 12px rgba(229, 9, 20, 0.1);
-        border-color: rgba(229, 9, 20, 0.2);
+        transform: translateY(-4px) scale(1.01);
+        box-shadow: 0 12px 24px rgba(15, 23, 42, 0.08);
+        border-color: var(--primary);
+    }
+    .kanban-card-title {
+        color: var(--text);
     }
     .border-start-prospecto {
         border-left: 5px solid #f59e0b !important;
@@ -100,18 +104,42 @@
         border-left: 5px solid #ef4444 !important;
     }
     .badge-count {
-        background-color: rgba(255, 255, 255, 0.08);
+        background-color: rgba(15, 23, 42, 0.06);
         color: var(--text);
         font-size: 0.8rem;
         padding: 0.25rem 0.6rem;
         border-radius: 20px;
         font-weight: 600;
     }
+
+    /* --- OVERRIDES MODO OSCURO --- */
+    .dark-mode .kanban-column {
+        background-color: rgba(30, 41, 59, 0.6);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+    }
+    .dark-mode .kanban-column-header {
+        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .dark-mode .kanban-column-body.drag-hover {
+        background-color: rgba(37, 99, 235, 0.15) !important;
+    }
+    .dark-mode .kanban-card {
+        background-color: rgba(15, 23, 42, 0.85);
+        border: 1px solid rgba(255, 255, 255, 0.06);
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+    }
+    .dark-mode .kanban-card:hover {
+        box-shadow: 0 12px 24px rgba(0, 0, 0, 0.5);
+    }
+    .dark-mode .badge-count {
+        background-color: rgba(255, 255, 255, 0.1);
+        color: #f8fafc;
+    }
 </style>
 {% endblock %}
 
 {% block body %}
-<!-- Contenedor flotante para alertas dinámicas AJAX -->
 <div id="alert-container" class="position-fixed top-0 end-0 p-3" style="z-index: 1100;"></div>
 
 <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
@@ -180,9 +208,9 @@
 {% endblock %}
 
 {% block scripts %}
-<script>
+<script nonce="{{ csp_nonce() }}" src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js" crossorigin="anonymous"></script>
+<script nonce="{{ csp_nonce() }}">
     document.addEventListener('DOMContentLoaded', () => {
-        const cards = document.querySelectorAll('.kanban-card');
         const columns = document.querySelectorAll('.kanban-column-body');
         const csrfToken = "{{ csrf_token() }}";
 
@@ -201,50 +229,29 @@
 
         updateCounters();
 
-        // Drag and Drop Events
-        cards.forEach(card => {
-            card.addEventListener('dragstart', (e) => {
-                e.dataTransfer.setData('text/plain', card.id);
-                card.style.opacity = '0.4';
-            });
-
-            card.addEventListener('dragend', () => {
-                card.style.opacity = '1';
-            });
-        });
-
+        // Inicializar SortableJS para cada columna del tablero (soporte táctil móvil/tablet)
         columns.forEach(col => {
-            col.addEventListener('dragover', (e) => {
-                e.preventDefault();
-            });
+            new Sortable(col, {
+                group: 'kanban_group',
+                animation: 150,
+                ghostClass: 'drag-hover',
+                draggable: '.kanban-card',
+                onEnd: (evt) => {
+                    const card = evt.item;
+                    const nuevoPadre = evt.to;
+                    const antiguoPadre = evt.from;
 
-            col.addEventListener('dragenter', (e) => {
-                e.preventDefault();
-                col.classList.add('drag-hover');
-            });
+                    // Si no cambió de columna, no hacemos nada
+                    if (nuevoPadre === antiguoPadre) return;
 
-            col.addEventListener('dragleave', () => {
-                col.classList.remove('drag-hover');
-            });
-
-            col.addEventListener('drop', (e) => {
-                e.preventDefault();
-                col.classList.remove('drag-hover');
-                
-                const cardId = e.dataTransfer.getData('text/plain');
-                const card = document.getElementById(cardId);
-                
-                if (card) {
-                    const originalParent = card.parentElement;
-                    const nuevoEstado = col.dataset.status;
+                    const nuevoEstado = nuevoPadre.dataset.status;
                     const clienteId = card.dataset.id;
-
-                    // Mover visualmente en el DOM de inmediato
-                    col.appendChild(card);
-                    updateCounters();
 
                     // Ajustar estilo del borde izquierdo según el nuevo estado
                     card.className = card.className.replace(/border-start-(prospecto|activo|inactivo)/, `border-start-${nuevoEstado}`);
+
+                    // Actualizar contadores locales
+                    updateCounters();
 
                     // Enviar petición POST AJAX al servidor
                     fetch(`/crm/clientes/cambiar_estado/${clienteId}`, {
@@ -255,20 +262,28 @@
                         },
                         body: JSON.stringify({ estado: nuevoEstado })
                     })
-                    .then(response => response.json())
+                    .then(response => {
+                        if (!response.ok) {
+                            throw new Error('Error al actualizar el estado.');
+                        }
+                        return response.json();
+                    })
                     .then(data => {
                         if (data.status === 'success') {
                             showAlert(`Cliente cambiado a ${nuevoEstado.toUpperCase()} con éxito.`, 'success');
                         } else {
-                            // Revertir cambio en caso de error
-                            originalParent.appendChild(card);
+                            // Revertir cambio en caso de error lógico
+                            antiguoPadre.appendChild(card);
+                            card.className = card.className.replace(/border-start-(prospecto|activo|inactivo)/, `border-start-${antiguoPadre.dataset.status}`);
                             updateCounters();
                             showAlert(data.message || 'Error al actualizar el estado.', 'danger');
                         }
                     })
                     .catch(error => {
                         console.error('Error:', error);
-                        originalParent.appendChild(card);
+                        // Revertir cambio en caso de error de red
+                        antiguoPadre.appendChild(card);
+                        card.className = card.className.replace(/border-start-(prospecto|activo|inactivo)/, `border-start-${antiguoPadre.dataset.status}`);
                         updateCounters();
                         showAlert('Error en la comunicación con el servidor.', 'danger');
                     });

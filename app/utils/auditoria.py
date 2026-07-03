@@ -14,15 +14,16 @@ def registrar_auditoria(accion, empresa_id=None):
     Fix #18: Usa logging estructurado en lugar de print().
     Fix #10: Usa datetime.now(timezone.utc) en lugar del deprecated utcnow().
     """
+    from flask import has_request_context
     try:
         usuario_id = None
-        if current_user and current_user.is_authenticated:
+        if has_request_context() and current_user and current_user.is_authenticated:
             usuario_id = current_user.id
             if not empresa_id:
                 empresa_id = current_user.empresa_id
 
         # Capturar IP real (el middleware ProxyFix se encarga de procesar X-Forwarded-For de forma segura)
-        ip_address = request.remote_addr if request else None
+        ip_address = request.remote_addr if has_request_context() else None
 
         log = Auditoria(
             usuario_id=usuario_id,

@@ -63,6 +63,15 @@ def registro():
             flash("El email no tiene un formato válido.", "danger")
             return redirect(url_for("auth.registro"))
 
+        # Evitar registro con el email de superadmin
+        SUPERADMIN_EMAIL = os.environ.get(
+            "SUPERADMIN_EMAIL",
+            "Administracion@sistema.com"
+        )
+        if email.strip().casefold() == SUPERADMIN_EMAIL.strip().casefold():
+            flash("El correo de administración global no puede registrarse desde este formulario.", "danger")
+            return redirect(url_for("auth.registro"))
+
         # Fix #8: Confirmar contraseña
         if password != confirm_password:
             flash("Las contraseñas no coinciden.", "danger")
