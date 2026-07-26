@@ -1,0 +1,15 @@
+# Dependencias de DESARROLLO únicamente
+# Instalar con: pip install -r requirements-dev.txt
+# (Además de requirements.txt)
+
+# Testing
+pytest==8.4.1
+pytest-flask==1.3.0
+factory-boy==3.3.3
+coverage==7.9.1
+pytest-cov==6.2.1
+
+# Linting y calidad de código
+flake8==7.3.0
+black==25.1.0
+isort==6.0.1

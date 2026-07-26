@@ -24,27 +24,14 @@ def token_required(f):
             }), 401
 
         import hashlib
-        from app.extensions import db
 
         hashed_token = hashlib.sha256(token.encode("utf-8")).hexdigest()
         usuario = Usuario.query.filter_by(api_token=hashed_token).first()
         if not usuario:
-            # Compatibilidad hacia atrás: buscar token en texto plano
-            usuario = Usuario.query.filter_by(api_token=token).first()
-            if usuario:
-                # Migración automática al primer uso exitoso
-                try:
-                    usuario.api_token = hashed_token
-                    db.session.commit()
-                except Exception as e:
-                    db.session.rollback()
-                    import logging
-                    logging.getLogger(__name__).error(f"Error al migrar token de usuario {usuario.id}: {e}")
-            else:
-                return jsonify({
-                    "status": "error",
-                    "message": "Token de acceso inválido o revocado."
-                }), 401
+            return jsonify({
+                "status": "error",
+                "message": "Token de acceso inválido o revocado. Si tu token es antiguo, regénéralo desde el panel de API."
+            }), 401
 
         # Validar acceso a la API según el plan del tenant (Pro y Enterprise tienen API, Free no)
         if usuario.rol != "superadmin":

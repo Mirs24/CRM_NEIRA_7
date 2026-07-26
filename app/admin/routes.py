@@ -1,5 +1,5 @@
 import logging
-from flask import Blueprint, render_template, request, redirect, url_for, flash
+from flask import Blueprint, render_template, request, redirect, url_for, flash, abort
 from flask_login import login_required
 from app.models import Empresa, Auditoria, db
 from app.utils.permissions import role_required
@@ -28,7 +28,9 @@ def editar_empresa(id):
     """
     Edita configuraciones del plan y límites de una empresa específica.
     """
-    empresa = Empresa.query.get_or_404(id)
+    empresa = db.session.get(Empresa, id)
+    if not empresa:
+        abort(404)
     nombre = request.form.get("nombre")
     plan = request.form.get("plan")
 

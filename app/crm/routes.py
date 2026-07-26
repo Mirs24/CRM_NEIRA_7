@@ -1,6 +1,6 @@
 import logging
 from datetime import datetime, timezone
-from flask import Blueprint, render_template, request, redirect, url_for, flash, jsonify, Response
+from flask import Blueprint, render_template, request, redirect, url_for, flash, jsonify, Response, abort
 import csv
 import io
 from flask_login import login_required, current_user # type: ignore
@@ -18,15 +18,17 @@ crm_bp = Blueprint("crm", __name__, url_prefix="/crm")
 @login_required
 def listar_clientes():
     """
-    Lista todos los clientes. Los Superadmins ven todo; administradores/usuarios ven los de su tenant.
+    Lista todos los clientes con paginación. Los Superadmins ven todo; administradores/usuarios ven los de su tenant.
     """
+    page = request.args.get("page", 1, type=int)
+    per_page = 20
     if current_user.rol == "superadmin":
-        clientes = Cliente.query.filter_by(deleted_at=None).all()
+        pagination = Cliente.query.filter_by(deleted_at=None).order_by(Cliente.fecha_creacion.desc()).paginate(page=page, per_page=per_page, error_out=False)
         total_eliminados = Cliente.query.filter(Cliente.deleted_at != None).count()
     else:
-        clientes = Cliente.query.filter_by(empresa_id=current_user.empresa_id, deleted_at=None).all()
+        pagination = Cliente.query.filter_by(empresa_id=current_user.empresa_id, deleted_at=None).order_by(Cliente.fecha_creacion.desc()).paginate(page=page, per_page=per_page, error_out=False)
         total_eliminados = Cliente.query.filter_by(empresa_id=current_user.empresa_id).filter(Cliente.deleted_at != None).count()
-    return render_template("crm/listar_clientes.html", clientes=clientes, total_eliminados=total_eliminados)
+    return render_template("crm/listar_clientes.html", clientes=pagination.items, pagination=pagination, total_eliminados=total_eliminados)
 
 @crm_bp.route("/clientes/nuevo", methods=["GET", "POST"])
 @login_required
@@ -78,6 +80,7 @@ def crear_cliente():
             return redirect(url_for("crm.listar_clientes"))
         except Exception as e:
             db.session.rollback()
+            logger.error(f"Error al registrar cliente '{nombre}': {e}")
             flash("Error al registrar cliente en la base de datos.", "danger")
             return redirect(url_for("crm.crear_cliente"))
 
@@ -94,7 +97,9 @@ def editar_cliente(id):
     """
     Edita la información del cliente validando pertenencia al inquilino.
     """
-    cliente = Cliente.query.get_or_404(id)
+    cliente = db.session.get(Cliente, id)
+    if not cliente:
+        abort(404)
 
     # Validar permisos tenant
     if current_user.rol != "superadmin" and cliente.empresa_id != current_user.empresa_id:
@@ -136,7 +141,9 @@ def eliminar_cliente(id):
     Elimina lógicamente un cliente (Soft Delete).
     Fix #10: Usa datetime.now(timezone.utc) en lugar del deprecated utcnow().
     """
-    cliente = Cliente.query.get_or_404(id)
+    cliente = db.session.get(Cliente, id)
+    if not cliente:
+        abort(404)
 
     if current_user.rol != "superadmin" and cliente.empresa_id != current_user.empresa_id:
         flash("Acceso denegado.", "danger")
@@ -174,7 +181,9 @@ def restaurar_cliente(id):
     """
     Restaura un cliente eliminado lógicamente.
     """
-    cliente = Cliente.query.get_or_404(id)
+    cliente = db.session.get(Cliente, id)
+    if not cliente:
+        abort(404)
     if current_user.rol != "superadmin" and cliente.empresa_id != current_user.empresa_id:
         flash("Acceso denegado.", "danger")
         return redirect(url_for("crm.listar_clientes"))
@@ -194,7 +203,9 @@ def eliminar_permanente(id):
     """
     Elimina un cliente de forma definitiva de la base de datos.
     """
-    cliente = Cliente.query.get_or_404(id)
+    cliente = db.session.get(Cliente, id)
+    if not cliente:
+        abort(404)
     if current_user.rol != "superadmin" and cliente.empresa_id != current_user.empresa_id:
         flash("Acceso denegado.", "danger")
         return redirect(url_for("crm.listar_clientes"))
@@ -230,7 +241,9 @@ def cambiar_estado(id):
     """
     Actualiza el estado de un cliente vía AJAX (usado en el tablero Kanban).
     """
-    cliente = Cliente.query.get_or_404(id)
+    cliente = db.session.get(Cliente, id)
+    if not cliente:
+        abort(404)
     if current_user.rol != "superadmin" and cliente.empresa_id != current_user.empresa_id:
         return jsonify({"status": "error", "message": "Acceso denegado"}), 403
         

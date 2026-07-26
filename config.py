@@ -17,6 +17,15 @@ class Config:
             "Genera una con: python -c \"import secrets; print(secrets.token_hex(32))\""
         )
 
+    ENVIRONMENT = os.environ.get("FLASK_ENV", "development")
+    SESSION_COOKIE_HTTPONLY = True
+    REMEMBER_COOKIE_HTTPONLY = True
+    SESSION_COOKIE_SAMESITE = "Lax"
+    REMEMBER_COOKIE_SAMESITE = "Lax"
+    SESSION_COOKIE_SECURE = os.environ.get("SESSION_COOKIE_SECURE", "true" if ENVIRONMENT == "production" else "false").lower() == "true"
+    REMEMBER_COOKIE_SECURE = os.environ.get("REMEMBER_COOKIE_SECURE", "true" if ENVIRONMENT == "production" else "false").lower() == "true"
+    PREFERRED_URL_SCHEME = "https"
+
     _db_url = os.environ.get("DATABASE_URL")
     if _db_url and _db_url.startswith("postgres://"):
         _db_url = _db_url.replace("postgres://", "postgresql://", 1)
@@ -34,13 +43,11 @@ class Config:
         "script-src": [
             "'self'",
             "https://cdn.jsdelivr.net",
-            "'unsafe-inline'",   # necesario para Bootstrap inline scripts
         ],
         "style-src": [
             "'self'",
             "https://cdn.jsdelivr.net",
             "https://fonts.googleapis.com",
-            "'unsafe-inline'",
         ],
         "font-src": [
             "'self'",

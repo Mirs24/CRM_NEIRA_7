@@ -4,12 +4,20 @@ from flask_migrate import Migrate
 from flask_wtf.csrf import CSRFProtect
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
+import os
 
 db = SQLAlchemy()
 login_manager = LoginManager()
 migrate = Migrate()
 csrf = CSRFProtect()
-limiter = Limiter(key_func=get_remote_address, default_limits=["200 per day", "200 per hour"])
+
+# Usar Redis como storage si está disponible (produccion multi-worker), fallback a memoria en dev
+_redis_url = os.environ.get("REDIS_URL")
+limiter = Limiter(
+    key_func=get_remote_address,
+    default_limits=["200 per day", "50 per hour"],
+    storage_uri=_redis_url if _redis_url else "memory://",
+)
 
 login_manager.login_view = "auth.login"
 login_manager.login_message = "Debes iniciar sesión para acceder a esta página."

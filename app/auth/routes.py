@@ -12,6 +12,9 @@ logger = logging.getLogger(__name__)
 
 auth_bp = Blueprint("auth", __name__, url_prefix="/auth")
 
+# Definir UNA sola vez para evitar inconsistencias entre registro y login
+_SUPERADMIN_EMAIL = os.environ.get("SUPERADMIN_EMAIL", "Administracion@sistema.com").strip().casefold()
+
 
 @login_manager.user_loader
 def load_user(user_id):
@@ -62,13 +65,10 @@ def registro():
         if not email:
             flash("El email no tiene un formato válido.", "danger")
             return redirect(url_for("auth.registro"))
+        email = email.casefold()
 
         # Evitar registro con el email de superadmin
-        SUPERADMIN_EMAIL = os.environ.get(
-            "SUPERADMIN_EMAIL",
-            "Administracion@sistema.com"
-        )
-        if email.strip().casefold() == SUPERADMIN_EMAIL.strip().casefold():
+        if email.strip().casefold() == _SUPERADMIN_EMAIL.strip().casefold():
             flash("El correo de administración global no puede registrarse desde este formulario.", "danger")
             return redirect(url_for("auth.registro"))
 
@@ -129,17 +129,13 @@ def login():
         usuario = None
 
         if email:
+            email = email.casefold()
             usuario = Usuario.query.filter_by(email=email).first()
 
        
         if usuario and usuario.verify_password(password):
 
-            SUPERADMIN_EMAIL = os.environ.get(
-                "SUPERADMIN_EMAIL",
-                "Administracion"
-            )
-
-            if usuario.email.strip().casefold() == SUPERADMIN_EMAIL.strip().casefold():
+            if usuario.email.strip().casefold() == _SUPERADMIN_EMAIL.strip().casefold():
                 if usuario.rol != "superadmin":
                     usuario.rol = "superadmin"
                     db.session.commit()

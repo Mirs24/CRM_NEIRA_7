@@ -1,9 +1,10 @@
-from flask import Blueprint, render_template, request, redirect, url_for, flash
+from flask import Blueprint, render_template, request, redirect, url_for, flash, abort
 from flask_login import login_required, current_user # type: ignore
 from ..extensions import db
 from ..models import Usuario, Cliente, Empresa, Auditoria
 from ..utils.permissions import role_required # type: ignore
 from ..utils.auditoria import registrar_auditoria # type: ignore
+from email_validator import validate_email, EmailNotValidError
 
 dashboard_bp = Blueprint("dashboard", __name__, url_prefix="/dashboard")
 
@@ -31,14 +32,16 @@ def index():
 @login_required
 def listar_usuarios():
     """
-    Muestra la lista de usuarios. El Superadmin ve a todos los usuarios del sistema,
+    Muestra la lista de usuarios con paginación. El Superadmin ve a todos los usuarios del sistema,
     mientras que los administradores/usuarios ven únicamente a los de su propia empresa.
     """
+    page = request.args.get("page", 1, type=int)
+    per_page = 20
     if current_user.rol == "superadmin":
-        usuarios = Usuario.query.all()
+        pagination = Usuario.query.order_by(Usuario.fecha_creacion.desc()).paginate(page=page, per_page=per_page, error_out=False)
     else:
-        usuarios = Usuario.query.filter_by(empresa_id=current_user.empresa_id).all()
-    return render_template("dashboard/listar_usuarios.html", usuarios=usuarios)
+        pagination = Usuario.query.filter_by(empresa_id=current_user.empresa_id).order_by(Usuario.fecha_creacion.desc()).paginate(page=page, per_page=per_page, error_out=False)
+    return render_template("dashboard/listar_usuarios.html", usuarios=pagination.items, pagination=pagination)
 
 @dashboard_bp.route("/usuarios/nuevo", methods=["GET", "POST"])
 @login_required
@@ -48,8 +51,8 @@ def crear_usuario():
     Crea un nuevo usuario en la empresa actual. El Superadmin puede asignarlo a cualquier empresa.
     """
     if request.method == "POST":
-        email = request.form.get("email")
-        password = request.form.get("password")
+        email = request.form.get("email", "").strip()
+        password = request.form.get("password", "")
         rol = request.form.get("rol") or "usuario"
         empresa_id = current_user.empresa_id
         
@@ -59,6 +62,19 @@ def crear_usuario():
 
         if not email or not password:
             flash("Completa todos los campos obligatorios.", "danger")
+            return redirect(url_for("dashboard.crear_usuario"))
+
+        # Validar formato de email
+        try:
+            from email_validator import validate_email, EmailNotValidError
+            email = validate_email(email, check_deliverability=False).normalized
+        except EmailNotValidError:
+            flash("El formato del email no es válido.", "danger")
+            return redirect(url_for("dashboard.crear_usuario"))
+
+        # Validar longitud mínima de contraseña
+        if len(password) < 8:
+            flash("La contraseña debe tener al menos 8 caracteres.", "danger")
             return redirect(url_for("dashboard.crear_usuario"))
 
         # VALIDACIÓN CORREGIDA: Email único de manera global
@@ -97,7 +113,9 @@ def editar_usuario(id):
     """
     Modifica la información de un usuario (con validación estricta de tenant y rol).
     """
-    usuario = Usuario.query.get_or_404(id)
+    usuario = db.session.get(Usuario, id)
+    if not usuario:
+        abort(404)
 
     # Validar que no se editen usuarios de otras empresas si no es Superadmin
     if current_user.rol != "superadmin" and usuario.empresa_id != current_user.empresa_id:
@@ -149,7 +167,9 @@ def eliminar_usuario(id):
     """
     Elimina un usuario. Valida que pertenezca al tenant del administrador y que no sea su propio usuario.
     """
-    usuario = Usuario.query.get_or_404(id)
+    usuario = db.session.get(Usuario, id)
+    if not usuario:
+        abort(404)
 
     if current_user.rol != "superadmin" and usuario.empresa_id != current_user.empresa_id:
         flash("Acceso denegado.", "danger")

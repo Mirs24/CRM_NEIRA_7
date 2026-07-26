@@ -9,6 +9,44 @@ from .api.routes import api_bp
 from .admin.routes import admin_bp
 from .billing.routes import billing_bp
 
+
+def _ensure_superadmin(app):
+    """Bootstrap inicial del superadmin para facilitar el arranque desde cero."""
+    with app.app_context():
+        if app.config.get("ENVIRONMENT") == "development":
+            db.create_all()
+
+        from .models import Usuario
+
+        superadmin_email = os.environ.get("SUPERADMIN_EMAIL", "Administracion@sistema.com").strip().casefold()
+        superadmin_password = os.environ.get("SUPERADMIN_PASSWORD")
+
+        if not superadmin_email:
+            return
+
+        usuario = Usuario.query.filter_by(email=superadmin_email).first()
+        if usuario is None:
+            if app.config.get("ENVIRONMENT") == "production" and not superadmin_password:
+                raise ValueError(
+                    "ERROR: En producción se requiere SUPERADMIN_PASSWORD para crear el superadmin global. "
+                    "Configura esa variable de entorno antes de iniciar la aplicación."
+                )
+
+            usuario = Usuario(
+                email=superadmin_email,
+                password=superadmin_password or "Admin123!",
+                rol="superadmin",
+                empresa_id=None,
+            )
+            db.session.add(usuario)
+            app.logger.info("Superadmin bootstrap creado en la base de datos.")
+        elif usuario.rol != "superadmin":
+            usuario.rol = "superadmin"
+            app.logger.info("Rol del superadmin ajustado en la base de datos.")
+
+        db.session.commit()
+
+
 def create_app():
     app = Flask(__name__)
 
@@ -29,6 +67,7 @@ def create_app():
     login_manager.init_app(app)
     csrf.init_app(app)
     limiter.init_app(app)
+    _ensure_superadmin(app)
 
     # ── Flask-Talisman (cabeceras de seguridad HTTP) ──────────────────────
     # pyrefly: ignore [missing-import]

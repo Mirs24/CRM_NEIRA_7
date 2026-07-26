@@ -1,7 +1,8 @@
 from app.extensions import db
 from flask_login import UserMixin
 from werkzeug.security import generate_password_hash, check_password_hash
-from datetime import datetime
+from sqlalchemy.orm import validates
+from datetime import datetime, timezone
 
 class Empresa(db.Model):
     __tablename__ = "empresas"
@@ -9,7 +10,7 @@ class Empresa(db.Model):
     nombre = db.Column(db.String(150), unique=True, nullable=False)
     plan = db.Column(db.String(50), nullable=False, default="free")
     limite_clientes = db.Column(db.Integer, nullable=False, default=5)
-    fecha_creacion = db.Column(db.DateTime, default=datetime.utcnow)
+    fecha_creacion = db.Column(db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
     usuarios = db.relationship("Usuario", backref="empresa", lazy=True, cascade="all, delete-orphan")
     clientes = db.relationship("Cliente", backref="empresa", lazy=True, cascade="all, delete-orphan")
@@ -26,7 +27,7 @@ class Usuario(db.Model, UserMixin):
     rol = db.Column(db.String(50), nullable=False, default="usuario")
     empresa_id = db.Column(db.Integer, db.ForeignKey("empresas.id"), nullable=True, index=True)
     api_token = db.Column(db.String(150), unique=True, nullable=True, index=True)
-    fecha_creacion = db.Column(db.DateTime, default=datetime.utcnow)
+    fecha_creacion = db.Column(db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
     auditorias = db.relationship("Auditoria", backref="usuario", lazy=True)
 
@@ -37,6 +38,10 @@ class Usuario(db.Model, UserMixin):
     @password.setter
     def password(self, password):
         self.password_hash = generate_password_hash(password)
+
+    @validates("email")
+    def validate_email(self, key, email):
+        return email.strip().casefold() if email else None
 
     def verify_password(self, password):
         return check_password_hash(self.password_hash, password)
@@ -53,7 +58,7 @@ class Cliente(db.Model):
     estado = db.Column(db.String(50), nullable=False, default="prospecto")
     empresa_id = db.Column(db.Integer, db.ForeignKey("empresas.id"), nullable=False, index=True)
     deleted_at = db.Column(db.DateTime, nullable=True)
-    fecha_creacion = db.Column(db.DateTime, default=datetime.utcnow)
+    fecha_creacion = db.Column(db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
     def __repr__(self):
         return f"<Cliente {self.nombre}>"
@@ -65,7 +70,7 @@ class Auditoria(db.Model):
     empresa_id = db.Column(db.Integer, db.ForeignKey("empresas.id"), nullable=True, index=True)
     accion = db.Column(db.String(255), nullable=False)
     ip_address = db.Column(db.String(50), nullable=True)
-    timestamp = db.Column(db.DateTime, default=datetime.utcnow)
+    timestamp = db.Column(db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
     def __repr__(self):
         return f"<Auditoria {self.accion} por Usuario {self.usuario_id}>"
