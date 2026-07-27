@@ -42,3 +42,7 @@ build/
 # Sistema operativo
 .DS_Store
 Thumbs.db
+.cobertura
+.coverage
+coverage.xml
+htmlcov/
