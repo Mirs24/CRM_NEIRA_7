@@ -124,13 +124,27 @@ curl http://localhost:5010/health
 pytest --cov=app tests/
 ```
 
-## 🚢 Deploy a Producción (Render / Heroku)
+## 🚢 Deploy a Producción (Render recomendado)
 
-1. Configurar variables de entorno en el dashboard de la plataforma
-2. Asegurarse de que `FLASK_ENV=production` y `DATABASE_URL` apunten a PostgreSQL
-3. Configurar `REDIS_URL` para rate limiting correcto
-4. Activar `FORCE_HTTPS=True`
-5. Ejecutar migraciones: `flask db upgrade`
+Para este proyecto Flask monolítico con Postgres y Gunicorn, **Render es la opción más adecuada** porque soporta servicios web de forma nativa, variables de entorno seguras y despliegue continuo.
+
+Vercel se orienta más a frontend y funciones serverless; no es ideal para un backend Flask de larga ejecución con base de datos PostgreSQL y rate limiting persistente.
+
+### Recomendado: Render
+1. Crea un nuevo servicio web Python en Render.
+2. Conecta tu repositorio GitHub.
+3. Configura variables de entorno:
+   - `FLASK_ENV=production`
+   - `SECRET_KEY` (clave segura)
+   - `DATABASE_URL` (PostgreSQL)
+   - `REDIS_URL` (opcional pero recomendado para `Flask-Limiter`)
+   - `FORCE_HTTPS=True`
+   - `SUPERADMIN_EMAIL` y `SUPERADMIN_PASSWORD` en producción
+4. Usa `pip install -r requirements.txt && flask db upgrade` como build command.
+5. Usa `gunicorn run:app` o deja el `Procfile` con `web: gunicorn run:app --workers 4 --timeout 60 --preload --bind 0.0.0.0:$PORT`.
+
+### Opción secundaria: Vercel
+Vercel no es ideal para este proyecto porque no gestiona bien aplicaciones Flask tradicionales con Gunicorn y PostgreSQL permanentes. Puedes usarla solo si migras a una arquitectura serverless o API routes compatibles, pero no se recomienda para este caso.
 
 ---
 

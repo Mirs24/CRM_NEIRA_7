@@ -1,4 +1,5 @@
 import os
+from datetime import timedelta
 # pyrefly: ignore [missing-import]
 from dotenv import load_dotenv
 
@@ -25,6 +26,13 @@ class Config:
     SESSION_COOKIE_SECURE = os.environ.get("SESSION_COOKIE_SECURE", "true" if ENVIRONMENT == "production" else "false").lower() == "true"
     REMEMBER_COOKIE_SECURE = os.environ.get("REMEMBER_COOKIE_SECURE", "true" if ENVIRONMENT == "production" else "false").lower() == "true"
     PREFERRED_URL_SCHEME = "https"
+    PERMANENT_SESSION_LIFETIME = timedelta(days=7)
+    REMEMBER_COOKIE_DURATION = timedelta(days=30)
+    WTF_CSRF_TIME_LIMIT = None
+    WTF_CSRF_HEADERS = ["X-CSRFToken", "X-CSRF-Token"]
+    TALISMAN_STRICT_TRANSPORT_SECURITY = True
+    TALISMAN_STRICT_TRANSPORT_SECURITY_MAX_AGE = 31536000
+    TALISMAN_STRICT_TRANSPORT_SECURITY_INCLUDE_SUBDOMAINS = True
 
     _db_url = os.environ.get("DATABASE_URL")
     if _db_url and _db_url.startswith("postgres://"):
