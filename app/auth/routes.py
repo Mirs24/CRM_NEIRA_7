@@ -1,11 +1,13 @@
 import logging
 import os
-from flask import Blueprint, render_template, request, redirect, url_for, flash
-from flask_login import login_user, logout_user, login_required, current_user
 from urllib.parse import urlparse
-from email_validator import validate_email, EmailNotValidError
-from ..extensions import db, login_manager, limiter
-from ..models import Usuario, Empresa
+
+from email_validator import EmailNotValidError, validate_email
+from flask import Blueprint, flash, redirect, render_template, request, url_for
+from flask_login import current_user, login_required, login_user, logout_user
+
+from ..extensions import db, limiter, login_manager
+from ..models import Empresa, Usuario
 from ..utils.auditoria import registrar_auditoria
 
 logger = logging.getLogger(__name__)
@@ -13,7 +15,9 @@ logger = logging.getLogger(__name__)
 auth_bp = Blueprint("auth", __name__, url_prefix="/auth")
 
 # Definir UNA sola vez para evitar inconsistencias entre registro y login
-_SUPERADMIN_EMAIL = os.environ.get("SUPERADMIN_EMAIL", "Administracion@sistema.com").strip().casefold()
+_SUPERADMIN_EMAIL = (
+    os.environ.get("SUPERADMIN_EMAIL", "Administracion@sistema.com").strip().casefold()
+)
 
 
 @login_manager.user_loader
@@ -31,7 +35,7 @@ def _es_url_segura(url):
         return False
     parsed = urlparse(url)
     # Una URL segura no tiene dominio externo (netloc vacío) y es una ruta relativa
-    return parsed.netloc == "" and parsed.scheme == "" # type: ignore
+    return parsed.netloc == "" and parsed.scheme == ""  # type: ignore
 
 
 def _validar_email(email):
@@ -69,7 +73,10 @@ def registro():
 
         # Evitar registro con el email de superadmin
         if email.strip().casefold() == _SUPERADMIN_EMAIL.strip().casefold():
-            flash("El correo de administración global no puede registrarse desde este formulario.", "danger")
+            flash(
+                "El correo de administración global no puede registrarse desde este formulario.",
+                "danger",
+            )
             return redirect(url_for("auth.registro"))
 
         # Fix #8: Confirmar contraseña
@@ -95,15 +102,18 @@ def registro():
             db.session.commit()
 
             usuario = Usuario(
-                email=email, # type: ignore
+                email=email,  # type: ignore
                 password=password,
                 rol="admin",
-                empresa_id=empresa.id
+                empresa_id=empresa.id,
             )
             db.session.add(usuario)
             db.session.commit()
 
-            registrar_auditoria("Registro de nueva empresa y cuenta administradora", empresa_id=empresa.id)
+            registrar_auditoria(
+                "Registro de nueva empresa y cuenta administradora",
+                empresa_id=empresa.id,
+            )
             flash("Registro exitoso. Ya puedes iniciar sesión.", "success")
             return redirect(url_for("auth.login"))
         except Exception as e:
@@ -132,7 +142,6 @@ def login():
             email = email.casefold()
             usuario = Usuario.query.filter_by(email=email).first()
 
-       
         if usuario and usuario.verify_password(password):
 
             if usuario.email.strip().casefold() == _SUPERADMIN_EMAIL.strip().casefold():
@@ -143,8 +152,7 @@ def login():
             login_user(usuario)
 
             registrar_auditoria(
-                "Inicio de sesión exitoso",
-                empresa_id=usuario.empresa_id
+                "Inicio de sesión exitoso", empresa_id=usuario.empresa_id
             )
 
             flash("Bienvenido de nuevo.", "success")
@@ -155,16 +163,15 @@ def login():
 
             return redirect(next_page)
 
-       
         if usuario:
             registrar_auditoria(
-                "Intento fallido de inicio de sesión",
-                empresa_id=usuario.empresa_id
+                "Intento fallido de inicio de sesión", empresa_id=usuario.empresa_id
             )
 
         flash("Email o contraseña incorrectos.", "danger")
 
     return render_template("auth/login.html")
+
 
 @auth_bp.route("/logout")
 @login_required

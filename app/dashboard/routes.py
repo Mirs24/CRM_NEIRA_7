@@ -1,12 +1,15 @@
-from flask import Blueprint, render_template, request, redirect, url_for, flash, abort
-from flask_login import login_required, current_user # type: ignore
+from email_validator import EmailNotValidError, validate_email
+from flask import (Blueprint, abort, flash, redirect, render_template, request,
+                   url_for)
+from flask_login import current_user, login_required  # type: ignore
+
 from ..extensions import db
-from ..models import Usuario, Cliente, Empresa, Auditoria
-from ..utils.permissions import role_required # type: ignore
-from ..utils.auditoria import registrar_auditoria # type: ignore
-from email_validator import validate_email, EmailNotValidError
+from ..models import Auditoria, Cliente, Empresa, Usuario
+from ..utils.auditoria import registrar_auditoria  # type: ignore
+from ..utils.permissions import role_required  # type: ignore
 
 dashboard_bp = Blueprint("dashboard", __name__, url_prefix="/dashboard")
+
 
 @dashboard_bp.route("/")
 @login_required
@@ -19,14 +22,17 @@ def index():
         total_usuarios = Usuario.query.count()
         total_clientes = Cliente.query.count()
         return render_template(
-            "dashboard/index.html", 
-            usuario=current_user, 
+            "dashboard/index.html",
+            usuario=current_user,
             superadmin=True,
             total_empresas=total_empresas,
             total_usuarios=total_usuarios,
-            total_clientes=total_clientes
+            total_clientes=total_clientes,
         )
-    return render_template("dashboard/index.html", usuario=current_user, superadmin=False)
+    return render_template(
+        "dashboard/index.html", usuario=current_user, superadmin=False
+    )
+
 
 @dashboard_bp.route("/usuarios")
 @login_required
@@ -38,10 +44,21 @@ def listar_usuarios():
     page = request.args.get("page", 1, type=int)
     per_page = 20
     if current_user.rol == "superadmin":
-        pagination = Usuario.query.order_by(Usuario.fecha_creacion.desc()).paginate(page=page, per_page=per_page, error_out=False)
+        pagination = Usuario.query.order_by(Usuario.fecha_creacion.desc()).paginate(
+            page=page, per_page=per_page, error_out=False
+        )
     else:
-        pagination = Usuario.query.filter_by(empresa_id=current_user.empresa_id).order_by(Usuario.fecha_creacion.desc()).paginate(page=page, per_page=per_page, error_out=False)
-    return render_template("dashboard/listar_usuarios.html", usuarios=pagination.items, pagination=pagination)
+        pagination = (
+            Usuario.query.filter_by(empresa_id=current_user.empresa_id)
+            .order_by(Usuario.fecha_creacion.desc())
+            .paginate(page=page, per_page=per_page, error_out=False)
+        )
+    return render_template(
+        "dashboard/listar_usuarios.html",
+        usuarios=pagination.items,
+        pagination=pagination,
+    )
+
 
 @dashboard_bp.route("/usuarios/nuevo", methods=["GET", "POST"])
 @login_required
@@ -55,7 +72,7 @@ def crear_usuario():
         password = request.form.get("password", "")
         rol = request.form.get("rol") or "usuario"
         empresa_id = current_user.empresa_id
-        
+
         if current_user.rol == "superadmin":
             emp_id_form = request.form.get("empresa_id")
             empresa_id = int(emp_id_form) if emp_id_form else None
@@ -66,7 +83,6 @@ def crear_usuario():
 
         # Validar formato de email
         try:
-            from email_validator import validate_email, EmailNotValidError
             email = validate_email(email, check_deliverability=False).normalized
         except EmailNotValidError:
             flash("El formato del email no es válido.", "danger")
@@ -87,15 +103,15 @@ def crear_usuario():
                 email=email,
                 password=password,  # Setter encapsulado
                 rol=rol,
-                empresa_id=empresa_id
+                empresa_id=empresa_id,
             )
             db.session.add(nuevo)
             db.session.commit()
-            
+
             registrar_auditoria(f"Creó usuario: {email}", empresa_id=empresa_id)
             flash("Usuario creado correctamente.", "success")
             return redirect(url_for("dashboard.listar_usuarios"))
-        except Exception as e:
+        except Exception:
             db.session.rollback()
             flash("Ocurrió un error al guardar el usuario en base de datos.", "danger")
             return redirect(url_for("dashboard.crear_usuario"))
@@ -103,8 +119,9 @@ def crear_usuario():
     empresas = []
     if current_user.rol == "superadmin":
         empresas = Empresa.query.order_by(Empresa.nombre).all()
-        
+
     return render_template("dashboard/crear_usuario.html", empresas=empresas)
+
 
 @dashboard_bp.route("/usuarios/editar/<int:id>", methods=["GET", "POST"])
 @login_required
@@ -118,20 +135,25 @@ def editar_usuario(id):
         abort(404)
 
     # Validar que no se editen usuarios de otras empresas si no es Superadmin
-    if current_user.rol != "superadmin" and usuario.empresa_id != current_user.empresa_id:
-        flash("Acceso denegado: No puedes editar usuarios de otros inquilinos.", "danger")
+    if (
+        current_user.rol != "superadmin"
+        and usuario.empresa_id != current_user.empresa_id
+    ):
+        flash(
+            "Acceso denegado: No puedes editar usuarios de otros inquilinos.", "danger"
+        )
         return redirect(url_for("dashboard.listar_usuarios"))
 
     if request.method == "POST":
         email_nuevo = request.form.get("email")
-        
+
         existente = Usuario.query.filter_by(email=email_nuevo).first()
         if existente and existente.id != usuario.id:
             flash("El email ya está siendo utilizado por otra cuenta.", "danger")
             return redirect(url_for("dashboard.editar_usuario", id=id))
 
         usuario.email = email_nuevo
-        
+
         # Evitar auto-degradación de rol (ej: admin propio no puede cambiarse a usuario)
         if usuario.id != current_user.id or current_user.rol == "superadmin":
             usuario.rol = request.form.get("rol") or usuario.rol
@@ -146,10 +168,13 @@ def editar_usuario(id):
 
         try:
             db.session.commit()
-            registrar_auditoria(f"Actualizó datos de usuario: {usuario.email}", empresa_id=usuario.empresa_id)
+            registrar_auditoria(
+                f"Actualizó datos de usuario: {usuario.email}",
+                empresa_id=usuario.empresa_id,
+            )
             flash("Usuario actualizado correctamente.", "success")
             return redirect(url_for("dashboard.listar_usuarios"))
-        except Exception as e:
+        except Exception:
             db.session.rollback()
             flash("Error al actualizar la base de datos.", "danger")
             return redirect(url_for("dashboard.editar_usuario", id=id))
@@ -158,7 +183,10 @@ def editar_usuario(id):
     if current_user.rol == "superadmin":
         empresas = Empresa.query.order_by(Empresa.nombre).all()
 
-    return render_template("dashboard/editar_usuario.html", usuario=usuario, empresas=empresas)
+    return render_template(
+        "dashboard/editar_usuario.html", usuario=usuario, empresas=empresas
+    )
+
 
 @dashboard_bp.route("/usuarios/eliminar/<int:id>", methods=["POST"])
 @login_required
@@ -171,7 +199,10 @@ def eliminar_usuario(id):
     if not usuario:
         abort(404)
 
-    if current_user.rol != "superadmin" and usuario.empresa_id != current_user.empresa_id:
+    if (
+        current_user.rol != "superadmin"
+        and usuario.empresa_id != current_user.empresa_id
+    ):
         flash("Acceso denegado.", "danger")
         return redirect(url_for("dashboard.listar_usuarios"))
 
@@ -186,11 +217,12 @@ def eliminar_usuario(id):
         db.session.commit()
         registrar_auditoria(f"Eliminó usuario: {email}", empresa_id=emp_id)
         flash("Usuario eliminado correctamente.", "success")
-    except Exception as e:
+    except Exception:
         db.session.rollback()
         flash("Error al eliminar el usuario.", "danger")
-        
+
     return redirect(url_for("dashboard.listar_usuarios"))
+
 
 @dashboard_bp.route("/reportes")
 @login_required
@@ -214,13 +246,21 @@ def reportes():
             enterprise_empresas=enterprise_empresas,
             planes_labels=planes_labels,
             planes_data=planes_data,
-            has_saas_data=any(planes_data)
+            has_saas_data=any(planes_data),
         )
 
-    activos = Cliente.query.filter_by(empresa_id=current_user.empresa_id, estado="activo").count()
-    prospectos = Cliente.query.filter_by(empresa_id=current_user.empresa_id, estado="prospecto").count()
-    usuarios_normales = Usuario.query.filter_by(empresa_id=current_user.empresa_id, rol="usuario").count()
-    usuarios_admin = Usuario.query.filter_by(empresa_id=current_user.empresa_id, rol="admin").count()
+    activos = Cliente.query.filter_by(
+        empresa_id=current_user.empresa_id, estado="activo"
+    ).count()
+    prospectos = Cliente.query.filter_by(
+        empresa_id=current_user.empresa_id, estado="prospecto"
+    ).count()
+    usuarios_normales = Usuario.query.filter_by(
+        empresa_id=current_user.empresa_id, rol="usuario"
+    ).count()
+    usuarios_admin = Usuario.query.filter_by(
+        empresa_id=current_user.empresa_id, rol="admin"
+    ).count()
     total_clientes = activos + prospectos
     total_usuarios = usuarios_normales + usuarios_admin
 
@@ -238,8 +278,9 @@ def reportes():
         usuarios_labels=["Usuario", "Admin"],
         usuarios_data=[usuarios_normales, usuarios_admin],
         has_clientes_data=total_clientes > 0,
-        has_usuarios_data=total_usuarios > 0
+        has_usuarios_data=total_usuarios > 0,
     )
+
 
 @dashboard_bp.route("/auditoria")
 @login_required
@@ -252,15 +293,12 @@ def auditoria():
     per_page = 50
 
     if current_user.rol == "superadmin":
-        pagination = (
-            Auditoria.query
-            .order_by(Auditoria.timestamp.desc())
-            .paginate(page=page, per_page=per_page, error_out=False)
+        pagination = Auditoria.query.order_by(Auditoria.timestamp.desc()).paginate(
+            page=page, per_page=per_page, error_out=False
         )
     else:
         pagination = (
-            Auditoria.query
-            .filter_by(empresa_id=current_user.empresa_id)
+            Auditoria.query.filter_by(empresa_id=current_user.empresa_id)
             .order_by(Auditoria.timestamp.desc())
             .paginate(page=page, per_page=per_page, error_out=False)
         )

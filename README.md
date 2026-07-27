@@ -1,5 +1,7 @@
 # 🗂️ Mini CRM SaaS — Flask
 
+[![coverage](https://codecov.io/gh/OWNER/REPO/branch/main/graph/badge.svg)](https://codecov.io/gh/OWNER/REPO)
+
 Sistema CRM multi-tenant construido con Flask para gestión de clientes, usuarios y planes de suscripción.
 
 ## 🚀 Stack Tecnológico

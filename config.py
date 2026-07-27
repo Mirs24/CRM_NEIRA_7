@@ -1,5 +1,6 @@
 import os
 from datetime import timedelta
+
 # pyrefly: ignore [missing-import]
 from dotenv import load_dotenv
 
@@ -41,7 +42,11 @@ class Config:
     SQLALCHEMY_TRACK_MODIFICATIONS = False
 
     # Flask-Talisman: configuración de cabeceras de seguridad HTTP
-    TALISMAN_FORCE_HTTPS = os.environ.get("FORCE_HTTPS", "False").lower() == "true"
+    # Forzar HTTPS por defecto en entornos de producción a menos que se indique lo contrario
+    TALISMAN_FORCE_HTTPS = os.environ.get(
+        "FORCE_HTTPS",
+        "true" if ENVIRONMENT == "production" else "false",
+    ).lower() == "true"
     TALISMAN_CONTENT_SECURITY_POLICY = {
         "default-src": "'self'",
         "connect-src": [

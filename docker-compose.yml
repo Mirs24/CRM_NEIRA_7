@@ -11,7 +11,7 @@ services:
     environment:
       POSTGRES_DB: mini_crm
       POSTGRES_USER: crm_user
-      POSTGRES_PASSWORD: crm_password_dev
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     volumes:
       - postgres_data:/var/lib/postgresql/data
     ports:
@@ -49,9 +49,9 @@ services:
         condition: service_healthy
     environment:
       FLASK_ENV: development
-      SECRET_KEY: dev-secret-key-change-in-production
-      DATABASE_URL: postgresql://crm_user:crm_password_dev@db:5432/mini_crm
-      REDIS_URL: redis://redis:6379/0
+      SECRET_KEY: ${SECRET_KEY}
+      DATABASE_URL: ${DATABASE_URL}
+      REDIS_URL: ${REDIS_URL}
       FORCE_HTTPS: "False"
       PORT: "5010"
     ports:

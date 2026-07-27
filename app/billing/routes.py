@@ -1,11 +1,14 @@
+import hashlib
 import logging
 import secrets
-from flask import Blueprint, render_template, request, redirect, url_for, flash, session
-from flask_login import login_required, current_user
+
+from flask import (Blueprint, flash, redirect, render_template, request,
+                   session, url_for)
+from flask_login import current_user, login_required
+
 from app.models import db
-from app.utils.permissions import role_required
 from app.utils.auditoria import registrar_auditoria
-import hashlib
+from app.utils.permissions import role_required
 
 logger = logging.getLogger(__name__)
 
@@ -22,7 +25,10 @@ def gestionar_plan():
     """
     # Fix #6: el superadmin no tiene empresa, se redirige a gestión de empresas
     if current_user.rol == "superadmin":
-        flash("Como Superadmin gestionas los planes desde el panel de Empresas.", "warning")
+        flash(
+            "Como Superadmin gestionas los planes desde el panel de Empresas.",
+            "warning",
+        )
         return redirect(url_for("admin.listar_empresas"))
 
     empresa = current_user.empresa
@@ -39,7 +45,10 @@ def gestionar_plan():
             empresa.limite_clientes = limites[nuevo_plan]
 
             db.session.commit()
-            registrar_auditoria(f"Modificó plan de suscripción a {nuevo_plan.upper()}", empresa_id=empresa.id)
+            registrar_auditoria(
+                f"Modificó plan de suscripción a {nuevo_plan.upper()}",
+                empresa_id=empresa.id,
+            )
             flash(f"Plan actualizado con éxito a {nuevo_plan.upper()}.", "success")
             return redirect(url_for("billing.gestionar_plan"))
         else:
@@ -62,13 +71,17 @@ def api_panel():
         raw_token = "cn_" + secrets.token_hex(24)
         usuario.api_token = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
         db.session.commit()
-        registrar_auditoria("Regeneró Token de acceso a API REST", empresa_id=usuario.empresa_id)
+        registrar_auditoria(
+            "Regeneró Token de acceso a API REST", empresa_id=usuario.empresa_id
+        )
         flash("Se ha regenerado tu Token de API REST con éxito.", "success")
-        
+
         session["one_time_token"] = raw_token
         return redirect(url_for("billing.api_panel"))
 
     # Extraer el token de un solo uso de la sesión para que no se quede guardado
     one_time_token = session.pop("one_time_token", None)
 
-    return render_template("billing/api_panel.html", usuario=usuario, one_time_token=one_time_token)
+    return render_template(
+        "billing/api_panel.html", usuario=usuario, one_time_token=one_time_token
+    )

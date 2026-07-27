@@ -1,13 +1,15 @@
 import logging
 import os
+
 from flask import Flask, render_template
-from .extensions import db, login_manager, migrate, csrf, limiter
-from .auth.routes import auth_bp
-from .dashboard.routes import dashboard_bp
-from .crm.routes import crm_bp
-from .api.routes import api_bp
+
 from .admin.routes import admin_bp
+from .api.routes import api_bp
+from .auth.routes import auth_bp
 from .billing.routes import billing_bp
+from .crm.routes import crm_bp
+from .dashboard.routes import dashboard_bp
+from .extensions import csrf, db, limiter, login_manager, migrate
 
 
 def _ensure_superadmin(app):
@@ -18,7 +20,11 @@ def _ensure_superadmin(app):
 
         from .models import Usuario
 
-        superadmin_email = os.environ.get("SUPERADMIN_EMAIL", "Administracion@sistema.com").strip().casefold()
+        superadmin_email = (
+            os.environ.get("SUPERADMIN_EMAIL", "Administracion@sistema.com")
+            .strip()
+            .casefold()
+        )
         superadmin_password = os.environ.get("SUPERADMIN_PASSWORD")
 
         if not superadmin_email:
@@ -52,10 +58,12 @@ def create_app():
 
     # Aplicar ProxyFix para confiar de forma segura en cabeceras del proxy inverso (e.g. Render)
     from werkzeug.middleware.proxy_fix import ProxyFix
+
     app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_prefix=1)
 
     # ── Carga de configuración según entorno ──────────────────────────────
     from config import get_config
+
     app.config.from_object(get_config())
 
     # ── Logging estructurado ──────────────────────────────────────────────
@@ -72,6 +80,7 @@ def create_app():
     # ── Flask-Talisman (cabeceras de seguridad HTTP) ──────────────────────
     # pyrefly: ignore [missing-import]
     from flask_talisman import Talisman
+
     Talisman(
         app,
         force_https=app.config.get("TALISMAN_FORCE_HTTPS", False),
@@ -95,6 +104,7 @@ def create_app():
     def index_root():
         from flask import redirect, url_for
         from flask_login import current_user
+
         if current_user.is_authenticated:
             return redirect(url_for("dashboard.index"))
         return redirect(url_for("auth.login"))
@@ -113,6 +123,37 @@ def create_app():
     @app.errorhandler(403)
     def forbidden(e):
         return render_template("errors/403.html"), 403
+
+    @app.route("/health")
+    def health_check():
+        from sqlalchemy import text
+
+        from app.extensions import db
+
+        status = {"status": "ok", "db": "ok"}
+        http_code = 200
+        try:
+            db.session.execute(text("SELECT 1"))
+        except Exception as e:
+            status["db"] = f"error: {str(e)}"
+            status["status"] = "degraded"
+            http_code = 503
+        finally:
+            try:
+                # Garantizar limpieza de la sesión para evitar conexiones abiertas
+                db.session.remove()
+            except Exception:
+                pass
+
+        return app.response_class(
+            response=app.json.dumps(status),
+            status=http_code,
+            mimetype="application/json",
+        )
+
+    @app.route("/ping")
+    def ping():
+        return "ok"
 
     return app
 
@@ -135,7 +176,9 @@ def _configure_logging(app):
     # Handler de archivo (logs/app.log)
     log_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), "logs")
     os.makedirs(log_dir, exist_ok=True)
-    file_handler = logging.FileHandler(os.path.join(log_dir, "app.log"), encoding="utf-8")
+    file_handler = logging.FileHandler(
+        os.path.join(log_dir, "app.log"), encoding="utf-8"
+    )
     file_handler.setFormatter(formatter)
     file_handler.setLevel(logging.WARNING)  # Solo WARNING+ al archivo
 

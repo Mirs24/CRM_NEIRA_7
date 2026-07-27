@@ -1,15 +1,17 @@
 import os
-from flask import jsonify
-from app import create_app
 
+from flask import jsonify
+
+from app import create_app
 
 app = create_app()
 
 @app.route("/health")
 def health_check():
     """Health check robusto: verifica conexión a DB y estado de la app."""
-    from app.extensions import db
     from sqlalchemy import text
+
+    from app.extensions import db
     status = {"status": "ok", "db": "ok"}
     http_code = 200
     try:

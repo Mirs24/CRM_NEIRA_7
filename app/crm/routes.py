@@ -1,18 +1,22 @@
-import logging
-from datetime import datetime, timezone
-from flask import Blueprint, render_template, request, redirect, url_for, flash, jsonify, Response, abort
 import csv
 import io
-from flask_login import login_required, current_user # type: ignore
+import logging
+from datetime import datetime, timezone
+
+from flask import (Blueprint, Response, abort, flash, jsonify, redirect,
+                   render_template, request, url_for)
+from flask_login import current_user, login_required  # type: ignore
+
 from ..extensions import db
 from ..models import Cliente
-from ..utils.permissions import verificar_limite_clientes
 from ..utils.auditoria import registrar_auditoria
+from ..utils.permissions import verificar_limite_clientes
 
 logger = logging.getLogger(__name__)
 
 
 crm_bp = Blueprint("crm", __name__, url_prefix="/crm")
+
 
 @crm_bp.route("/clientes")
 @login_required
@@ -23,12 +27,30 @@ def listar_clientes():
     page = request.args.get("page", 1, type=int)
     per_page = 20
     if current_user.rol == "superadmin":
-        pagination = Cliente.query.filter_by(deleted_at=None).order_by(Cliente.fecha_creacion.desc()).paginate(page=page, per_page=per_page, error_out=False)
-        total_eliminados = Cliente.query.filter(Cliente.deleted_at != None).count()
+        pagination = (
+            Cliente.query.filter_by(deleted_at=None)
+            .order_by(Cliente.fecha_creacion.desc())
+            .paginate(page=page, per_page=per_page, error_out=False)
+        )
+        total_eliminados = Cliente.query.filter(Cliente.deleted_at.isnot(None)).count()
     else:
-        pagination = Cliente.query.filter_by(empresa_id=current_user.empresa_id, deleted_at=None).order_by(Cliente.fecha_creacion.desc()).paginate(page=page, per_page=per_page, error_out=False)
-        total_eliminados = Cliente.query.filter_by(empresa_id=current_user.empresa_id).filter(Cliente.deleted_at != None).count()
-    return render_template("crm/listar_clientes.html", clientes=pagination.items, pagination=pagination, total_eliminados=total_eliminados)
+        pagination = (
+            Cliente.query.filter_by(empresa_id=current_user.empresa_id, deleted_at=None)
+            .order_by(Cliente.fecha_creacion.desc())
+            .paginate(page=page, per_page=per_page, error_out=False)
+        )
+        total_eliminados = (
+            Cliente.query.filter_by(empresa_id=current_user.empresa_id)
+            .filter(Cliente.deleted_at.isnot(None))
+            .count()
+        )
+    return render_template(
+        "crm/listar_clientes.html",
+        clientes=pagination.items,
+        pagination=pagination,
+        total_eliminados=total_eliminados,
+    )
+
 
 @crm_bp.route("/clientes/nuevo", methods=["GET", "POST"])
 @login_required
@@ -37,11 +59,13 @@ def crear_cliente():
     Registra un nuevo cliente validando que el inquilino no supere el límite de su plan.
     """
     # Superadmins no tienen límite de inquilinos
-    if current_user.rol != "superadmin" and not verificar_limite_clientes(current_user.empresa):
+    if current_user.rol != "superadmin" and not verificar_limite_clientes(
+        current_user.empresa
+    ):
         flash(
             f"Límite alcanzado: Tu plan ({current_user.empresa.plan.upper()}) tiene un límite de "
             f"{current_user.empresa.limite_clientes} clientes. Adquiere un plan Pro o Enterprise para agregar más.",
-            "danger"
+            "danger",
         )
         return redirect(url_for("crm.listar_clientes"))
 
@@ -56,7 +80,9 @@ def crear_cliente():
         if current_user.rol == "superadmin":
             emp_id_form = request.form.get("empresa_id")
             if not emp_id_form:
-                flash("Debes seleccionar una empresa para asociar este cliente.", "danger")
+                flash(
+                    "Debes seleccionar una empresa para asociar este cliente.", "danger"
+                )
                 return redirect(url_for("crm.crear_cliente"))
             empresa_id = int(emp_id_form)
 
@@ -70,7 +96,7 @@ def crear_cliente():
                 email=email,
                 telefono=telefono,
                 estado=estado,
-                empresa_id=empresa_id
+                empresa_id=empresa_id,
             )
             db.session.add(nuevo_cliente)
             db.session.commit()
@@ -78,18 +104,20 @@ def crear_cliente():
             registrar_auditoria(f"Registró cliente: {nombre}", empresa_id=empresa_id)
             flash("Cliente registrado con éxito.", "success")
             return redirect(url_for("crm.listar_clientes"))
-        except Exception as e:
+        except Exception:
             db.session.rollback()
-            logger.error(f"Error al registrar cliente '{nombre}': {e}")
+            logger.error("Error al registrar cliente '%s'", nombre)
             flash("Error al registrar cliente en la base de datos.", "danger")
             return redirect(url_for("crm.crear_cliente"))
 
     from app.models import Empresa
+
     empresas = []
     if current_user.rol == "superadmin":
         empresas = Empresa.query.order_by(Empresa.nombre).all()
 
     return render_template("crm/crear_cliente.html", empresas=empresas)
+
 
 @crm_bp.route("/clientes/editar/<int:id>", methods=["GET", "POST"])
 @login_required
@@ -102,7 +130,10 @@ def editar_cliente(id):
         abort(404)
 
     # Validar permisos tenant
-    if current_user.rol != "superadmin" and cliente.empresa_id != current_user.empresa_id:
+    if (
+        current_user.rol != "superadmin"
+        and cliente.empresa_id != current_user.empresa_id
+    ):
         flash("Acceso denegado: Este cliente pertenece a otra organización.", "danger")
         return redirect(url_for("crm.listar_clientes"))
 
@@ -119,20 +150,27 @@ def editar_cliente(id):
 
         try:
             db.session.commit()
-            registrar_auditoria(f"Actualizó cliente ID {cliente.id}: {cliente.nombre}", empresa_id=cliente.empresa_id)
+            registrar_auditoria(
+                f"Actualizó cliente ID {cliente.id}: {cliente.nombre}",
+                empresa_id=cliente.empresa_id,
+            )
             flash("Cliente actualizado con éxito.", "success")
             return redirect(url_for("crm.listar_clientes"))
-        except Exception as e:
+        except Exception:
             db.session.rollback()
             flash("Ocurrió un error al actualizar los datos.", "danger")
             return redirect(url_for("crm.editar_cliente", id=id))
 
     from app.models import Empresa
+
     empresas = []
     if current_user.rol == "superadmin":
         empresas = Empresa.query.order_by(Empresa.nombre).all()
 
-    return render_template("crm/editar_cliente.html", cliente=cliente, empresas=empresas)
+    return render_template(
+        "crm/editar_cliente.html", cliente=cliente, empresas=empresas
+    )
+
 
 @crm_bp.route("/clientes/eliminar/<int:id>", methods=["POST"])
 @login_required
@@ -145,7 +183,10 @@ def eliminar_cliente(id):
     if not cliente:
         abort(404)
 
-    if current_user.rol != "superadmin" and cliente.empresa_id != current_user.empresa_id:
+    if (
+        current_user.rol != "superadmin"
+        and cliente.empresa_id != current_user.empresa_id
+    ):
         flash("Acceso denegado.", "danger")
         return redirect(url_for("crm.listar_clientes"))
 
@@ -163,6 +204,7 @@ def eliminar_cliente(id):
 
     return redirect(url_for("crm.listar_clientes"))
 
+
 @crm_bp.route("/clientes/papelera")
 @login_required
 def papelera():
@@ -170,10 +212,15 @@ def papelera():
     Muestra la papelera de reciclaje con los clientes eliminados lógicamente.
     """
     if current_user.rol == "superadmin":
-        clientes = Cliente.query.filter(Cliente.deleted_at != None).all()
+        clientes = Cliente.query.filter(Cliente.deleted_at.isnot(None)).all()
     else:
-        clientes = Cliente.query.filter_by(empresa_id=current_user.empresa_id).filter(Cliente.deleted_at != None).all()
+        clientes = (
+            Cliente.query.filter_by(empresa_id=current_user.empresa_id)
+            .filter(Cliente.deleted_at.isnot(None))
+            .all()
+        )
     return render_template("crm/papelera.html", clientes=clientes)
+
 
 @crm_bp.route("/clientes/restaurar/<int:id>", methods=["POST"])
 @login_required
@@ -184,18 +231,24 @@ def restaurar_cliente(id):
     cliente = db.session.get(Cliente, id)
     if not cliente:
         abort(404)
-    if current_user.rol != "superadmin" and cliente.empresa_id != current_user.empresa_id:
+    if (
+        current_user.rol != "superadmin"
+        and cliente.empresa_id != current_user.empresa_id
+    ):
         flash("Acceso denegado.", "danger")
         return redirect(url_for("crm.listar_clientes"))
     try:
         cliente.deleted_at = None
         db.session.commit()
-        registrar_auditoria(f"Restauró cliente: {cliente.nombre}", empresa_id=cliente.empresa_id)
+        registrar_auditoria(
+            f"Restauró cliente: {cliente.nombre}", empresa_id=cliente.empresa_id
+        )
         flash("Cliente restaurado con éxito.", "success")
-    except Exception as e:
+    except Exception:
         db.session.rollback()
         flash("Error al intentar restaurar el cliente.", "danger")
     return redirect(url_for("crm.papelera"))
+
 
 @crm_bp.route("/clientes/eliminar_permanente/<int:id>", methods=["POST"])
 @login_required
@@ -206,7 +259,10 @@ def eliminar_permanente(id):
     cliente = db.session.get(Cliente, id)
     if not cliente:
         abort(404)
-    if current_user.rol != "superadmin" and cliente.empresa_id != current_user.empresa_id:
+    if (
+        current_user.rol != "superadmin"
+        and cliente.empresa_id != current_user.empresa_id
+    ):
         flash("Acceso denegado.", "danger")
         return redirect(url_for("crm.listar_clientes"))
     try:
@@ -214,12 +270,15 @@ def eliminar_permanente(id):
         emp_id = cliente.empresa_id
         db.session.delete(cliente)
         db.session.commit()
-        registrar_auditoria(f"Eliminó permanentemente cliente: {nombre}", empresa_id=emp_id)
+        registrar_auditoria(
+            f"Eliminó permanentemente cliente: {nombre}", empresa_id=emp_id
+        )
         flash("Cliente eliminado definitivamente.", "success")
-    except Exception as e:
+    except Exception:
         db.session.rollback()
         flash("Error al eliminar el cliente de forma permanente.", "danger")
     return redirect(url_for("crm.papelera"))
+
 
 @crm_bp.route("/clientes/kanban")
 @login_required
@@ -229,11 +288,20 @@ def kanban():
     """
     if current_user.rol == "superadmin":
         clientes = Cliente.query.filter_by(deleted_at=None).all()
-        total_eliminados = Cliente.query.filter(Cliente.deleted_at != None).count()
+        total_eliminados = Cliente.query.filter(Cliente.deleted_at.isnot(None)).count()
     else:
-        clientes = Cliente.query.filter_by(empresa_id=current_user.empresa_id, deleted_at=None).all()
-        total_eliminados = Cliente.query.filter_by(empresa_id=current_user.empresa_id).filter(Cliente.deleted_at != None).count()
-    return render_template("crm/kanban.html", clientes=clientes, total_eliminados=total_eliminados)
+        clientes = Cliente.query.filter_by(
+            empresa_id=current_user.empresa_id, deleted_at=None
+        ).all()
+        total_eliminados = (
+            Cliente.query.filter_by(empresa_id=current_user.empresa_id)
+            .filter(Cliente.deleted_at.isnot(None))
+            .count()
+        )
+    return render_template(
+        "crm/kanban.html", clientes=clientes, total_eliminados=total_eliminados
+    )
+
 
 @crm_bp.route("/clientes/cambiar_estado/<int:id>", methods=["POST"])
 @login_required
@@ -244,23 +312,36 @@ def cambiar_estado(id):
     cliente = db.session.get(Cliente, id)
     if not cliente:
         abort(404)
-    if current_user.rol != "superadmin" and cliente.empresa_id != current_user.empresa_id:
+    if (
+        current_user.rol != "superadmin"
+        and cliente.empresa_id != current_user.empresa_id
+    ):
         return jsonify({"status": "error", "message": "Acceso denegado"}), 403
-        
+
     data = request.get_json() or {}
     nuevo_estado = data.get("estado")
     if nuevo_estado not in ["prospecto", "activo", "inactivo"]:
         return jsonify({"status": "error", "message": "Estado inválido"}), 400
-        
+
     estado_anterior = cliente.estado
     cliente.estado = nuevo_estado
     try:
         db.session.commit()
-        registrar_auditoria(f"Cambió estado de cliente '{cliente.nombre}' de '{estado_anterior}' a '{nuevo_estado}'", empresa_id=cliente.empresa_id)
-        return jsonify({"status": "success", "message": "Estado actualizado correctamente"})
-    except Exception as e:
+        registrar_auditoria(
+            f"Cambió estado de cliente '{cliente.nombre}' de '{estado_anterior}' a '{nuevo_estado}'",
+            empresa_id=cliente.empresa_id,
+        )
+        return jsonify(
+            {"status": "success", "message": "Estado actualizado correctamente"}
+        )
+    except Exception:
         db.session.rollback()
-        return jsonify({"status": "error", "message": "Error al guardar en base de datos"}), 500
+        return (
+            jsonify(
+                {"status": "error", "message": "Error al guardar en base de datos"}
+            ),
+            500,
+        )
 
 
 @crm_bp.route("/clientes/exportar/csv")
@@ -279,18 +360,24 @@ def exportar_csv():
 
     output = io.StringIO()
     writer = csv.writer(output)
-    writer.writerow(["ID", "Nombre", "Email", "Teléfono", "Estado", "Fecha de Registro"])
+    writer.writerow(
+        ["ID", "Nombre", "Email", "Teléfono", "Estado", "Fecha de Registro"]
+    )
     for c in clientes:
-        writer.writerow([
-            c.id,
-            c.nombre,
-            c.email or "",
-            c.telefono or "",
-            c.estado,
-            c.fecha_creacion.strftime("%Y-%m-%d %H:%M") if c.fecha_creacion else "",
-        ])
+        writer.writerow(
+            [
+                c.id,
+                c.nombre,
+                c.email or "",
+                c.telefono or "",
+                c.estado,
+                c.fecha_creacion.strftime("%Y-%m-%d %H:%M") if c.fecha_creacion else "",
+            ]
+        )
 
-    registrar_auditoria("Exportó lista de clientes en CSV", empresa_id=current_user.empresa_id)
+    registrar_auditoria(
+        "Exportó lista de clientes en CSV", empresa_id=current_user.empresa_id
+    )
 
     output.seek(0)
     return Response(

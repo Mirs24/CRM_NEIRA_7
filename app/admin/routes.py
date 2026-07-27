@@ -1,9 +1,12 @@
 import logging
-from flask import Blueprint, render_template, request, redirect, url_for, flash, abort
+
+from flask import (Blueprint, abort, flash, redirect, render_template, request,
+                   url_for)
 from flask_login import login_required
-from app.models import Empresa, Auditoria, db
-from app.utils.permissions import role_required
+
+from app.models import Auditoria, Empresa, db
 from app.utils.auditoria import registrar_auditoria
+from app.utils.permissions import role_required
 
 logger = logging.getLogger(__name__)
 
@@ -67,9 +70,9 @@ def ver_auditoria():
     """
     page = request.args.get("page", 1, type=int)
     per_page = 50
-    pagination = (
-        Auditoria.query
-        .order_by(Auditoria.timestamp.desc())
-        .paginate(page=page, per_page=per_page, error_out=False)
+    pagination = Auditoria.query.order_by(Auditoria.timestamp.desc()).paginate(
+        page=page, per_page=per_page, error_out=False
     )
-    return render_template("admin/auditoria.html", pagination=pagination, logs=pagination.items)
+    return render_template(
+        "admin/auditoria.html", pagination=pagination, logs=pagination.items
+    )

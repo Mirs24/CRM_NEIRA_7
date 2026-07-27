@@ -1,6 +1,8 @@
 from functools import wraps
-from flask import flash, redirect, url_for, abort
+
+from flask import flash, redirect, url_for
 from flask_login import current_user
+
 from app.models import Cliente
 
 
@@ -8,6 +10,7 @@ def role_required(*roles):
     """
     Decorador para limitar el acceso a rutas web basado en los roles del usuario.
     """
+
     def decorator(f):
         @wraps(f)
         def decorated_function(*args, **kwargs):
@@ -17,7 +20,9 @@ def role_required(*roles):
                 flash("Acceso denegado: No tienes permisos suficientes.", "danger")
                 return redirect(url_for("dashboard.index"))
             return f(*args, **kwargs)
+
         return decorated_function
+
     return decorator
 
 
@@ -33,7 +38,9 @@ def verificar_limite_clientes(empresa):
         return True
 
     # Solo cuenta clientes NO eliminados (soft-delete excluido)
-    total_clientes = Cliente.query.filter_by(
-        empresa_id=empresa.id
-    ).filter(Cliente.deleted_at == None).count()  # noqa: E711
+    total_clientes = (
+        Cliente.query.filter_by(empresa_id=empresa.id)
+        .filter(Cliente.deleted_at.is_(None))
+        .count()
+    )
     return total_clientes < empresa.limite_clientes

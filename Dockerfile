@@ -30,11 +30,21 @@ COPY . .
 
 # Usuario no privilegiado para seguridad
 RUN addgroup --system crm && adduser --system --ingroup crm crm
-RUN chown -R crm:crm /app
+
+# Copiar y preparar entrypoint
+COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+RUN chmod +x /usr/local/bin/docker-entrypoint.sh && chown -R crm:crm /app /usr/local/bin/docker-entrypoint.sh
+
 USER crm
 
 # Puerto de la aplicación
 EXPOSE 5010
 
-# Comando de producción
-CMD ["gunicorn", "run:app", "--workers", "4", "--timeout", "60", "--preload", "--bind", "0.0.0.0:5010"]
+# Healthcheck para Docker: comprueba /health
+HEALTHCHECK --interval=30s --timeout=3s --retries=3 CMD curl --fail http://localhost:5010/health || exit 1
+
+# Entrypoint que permite sobrescribir variables de Gunicorn en runtime
+ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]
+
+# Valores por defecto que pueden ser sobreescritos por compose/host
+CMD [""]
