@@ -10,6 +10,6 @@ coverage==7.9.1
 pytest-cov==6.2.1
 
 # Linting y calidad de código
-flake8==7.3.0
+flake8==7.5.0
 black==25.1.0
 isort==6.0.1
