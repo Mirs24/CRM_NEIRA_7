@@ -610,3 +610,9 @@ textarea.form-control {
         transition-duration: 0.01ms !important;
     }
 }
+
+.estado-barra {
+    width: 100%;
+    height: 0.75rem;
+    accent-color: var(--primary);
+}

@@ -63,6 +63,22 @@
     </div>
 {% else %}
     <!-- VISTA INQUILINO NORMAL -->
+    {% if clientes_por_estado %}
+    {% set total = clientes_por_estado.values() | sum %}
+    <section class="card mb-4" aria-labelledby="estados-heading">
+        <div class="card-body">
+            <h2 id="estados-heading" class="h5 fw-bold">Clientes por estado ({{ total }})</h2>
+            <div class="row g-3">
+                {% for estado, cantidad in clientes_por_estado.items() %}
+                <div class="col-md-4">
+                    <div class="d-flex justify-content-between"><span>{{ estado | capitalize }}</span><strong>{{ cantidad }}</strong></div>
+                    <progress class="estado-barra" value="{{ cantidad }}" max="{{ total }}" aria-label="{{ estado }}"></progress>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </section>
+    {% endif %}
     {% if puede_ver_seguimientos %}
     <section class="dashboard-followups mb-5" aria-labelledby="seguimientos-heading">
         <div class="dashboard-followups__header">

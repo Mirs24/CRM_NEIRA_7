@@ -36,6 +36,17 @@ def index():
             total_usuarios=total_usuarios,
         )
     hoy = date.today()
+    clientes_por_estado = {}
+    if user_has_permission(current_user, "clients.view_own"):
+        clientes_por_estado = dict(
+            db.session.query(Cliente.estado, func.count(Cliente.id))
+            .filter(
+                Cliente.empresa_id == current_user.empresa_id,
+                Cliente.deleted_at.is_(None),
+            )
+            .group_by(Cliente.estado)
+            .all()
+        )
     puede_ver_seguimientos = user_has_permission(current_user, "followups.view")
     puede_ver_clientes = user_has_permission(current_user, "clients.view_own")
     tareas_pendientes = []
@@ -118,6 +129,7 @@ def index():
         )
     return render_template(
         "dashboard/index.html",
+        clientes_por_estado=clientes_por_estado,
         usuario=current_user,
         superadmin=False,
         hoy=hoy,
