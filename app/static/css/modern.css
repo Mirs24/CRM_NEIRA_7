@@ -180,3 +180,52 @@
     background: #fbbf24 !important;
     color: #111827 !important;
 }
+
+body:has(.auth-shell) > .container.py-5 {
+    max-width: 1400px;
+    padding-top: 1.5rem !important;
+    padding-bottom: 1.5rem !important;
+}
+
+.auth-shell {
+    max-width: none;
+    min-height: calc(100vh - 130px);
+    min-height: calc(100dvh - 130px);
+}
+
+.auth-hero,
+.auth-form {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+}
+
+.auth-hero {
+    padding: clamp(2rem, 5vw, 5rem);
+}
+
+.auth-form {
+    padding: clamp(1.5rem, 4vw, 4rem);
+    align-items: center;
+}
+
+.auth-box {
+    width: 100%;
+    max-width: 440px;
+}
+
+@media (max-width: 767.98px) {
+    body:has(.auth-shell) > .container.py-5 {
+        padding: 0.75rem !important;
+    }
+
+    .auth-shell {
+        min-height: 0;
+        grid-template-rows: auto auto;
+    }
+
+    .auth-hero,
+    .auth-form {
+        padding: 1.5rem;
+    }
+}

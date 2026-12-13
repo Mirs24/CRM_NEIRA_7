@@ -29,3 +29,13 @@ def test_login_muestra_el_diseno_moderno_y_control_de_contrasena(client):
     assert "modern.css" in html
     assert 'id="password"' in html
     assert "data-ver-clave" in html
+
+
+def test_registro_usa_el_diseno_de_acceso_a_pantalla_completa(client):
+    response = client.get("/auth/registro")
+    html = response.get_data(as_text=True)
+
+    assert response.status_code == 200
+    assert "auth-shell" in html
+    assert "auth-box" in html
+    assert "modern.css" in html

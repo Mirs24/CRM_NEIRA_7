@@ -13,6 +13,7 @@
         </ul>
     </section>
     <section class="auth-form">
+        <div class="auth-box">
         <h2 class="font-outfit fw-bold">Bienvenido</h2>
         <p class="text-muted">Ingresa a tu cuenta para continuar.</p>
         <form method="POST">
@@ -52,6 +53,7 @@
             ¿No tienes cuenta?
             <a href="{{ url_for('auth.registro') }}" class="fw-semibold">Regístrate gratis</a>
         </p>
+        </div>
     </section>
 </div>
 {% endblock %}
