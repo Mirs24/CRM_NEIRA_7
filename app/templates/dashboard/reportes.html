@@ -1,39 +1,52 @@
 {% extends "base.html" %}
 {% block title %}Reportes{% endblock %}
+{% block head_extra %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}?v=20261102">
+{% endblock %}
 
 {% block body %}
-<div class="mb-4">
-    <h2 class="font-outfit fw-bold text-dark m-0">Análisis y Estadísticas</h2>
-    <p class="text-muted fs-7 mb-0">Monitorea el comportamiento y distribución de tus datos en tiempo real.</p>
+<div class="dashboard-report-heading">
+    <div>
+        <span class="dashboard-section-heading__eyebrow">INFORMACIÓN PARA DECIDIR</span>
+        <h1 class="font-outfit fw-bold text-dark m-0">Análisis y estadísticas</h1>
+        <p class="text-muted mb-0">Explora la distribución actual de los datos de {% if superadmin %}la plataforma{% else %}tu empresa{% endif %}.</p>
+    </div>
+    <button class="btn btn-outline-secondary dashboard-report-print" type="button" data-dashboard-print>
+        <span aria-hidden="true">⎙</span> Imprimir reporte
+    </button>
 </div>
 
-<div class="row gy-4">
+<div class="row g-3 dashboard-report-metrics">
     {% if superadmin %}
     <div class="col-12">
         <div class="row g-3">
             <div class="col-sm-6 col-xl-3">
-                <div class="card p-4 shadow-sm metric-card h-100">
-                    <div class="text-uppercase text-muted fs-8 mb-2">Total Empresas</div>
+                <div class="card dashboard-report-metric dashboard-report-metric--primary h-100">
+                    <span class="dashboard-report-metric__icon" aria-hidden="true">⌂</span>
+                    <div class="text-uppercase text-muted fs-8 mb-2">Total empresas</div>
                     <div class="fw-bold display-6">{{ total_empresas }}</div>
                     <small class="text-muted">Empresas activas en SaaS</small>
                 </div>
             </div>
             <div class="col-sm-6 col-xl-3">
-                <div class="card p-4 shadow-sm metric-card h-100">
+                <div class="card dashboard-report-metric dashboard-report-metric--free h-100">
+                    <span class="dashboard-report-metric__icon" aria-hidden="true">○</span>
                     <div class="text-uppercase text-muted fs-8 mb-2">Planes Free</div>
                     <div class="fw-bold display-6">{{ free_empresas }}</div>
                     <small class="text-muted">Clientes con plan Free</small>
                 </div>
             </div>
             <div class="col-sm-6 col-xl-3">
-                <div class="card p-4 shadow-sm metric-card h-100">
+                <div class="card dashboard-report-metric dashboard-report-metric--pro h-100">
+                    <span class="dashboard-report-metric__icon" aria-hidden="true">↗</span>
                     <div class="text-uppercase text-muted fs-8 mb-2">Planes Pro</div>
                     <div class="fw-bold display-6">{{ pro_empresas }}</div>
                     <small class="text-muted">Clientes con plan Pro</small>
                 </div>
             </div>
             <div class="col-sm-6 col-xl-3">
-                <div class="card p-4 shadow-sm metric-card h-100">
+                <div class="card dashboard-report-metric dashboard-report-metric--enterprise h-100">
+                    <span class="dashboard-report-metric__icon" aria-hidden="true">✦</span>
                     <div class="text-uppercase text-muted fs-8 mb-2">Planes Enterprise</div>
                     <div class="fw-bold display-6">{{ enterprise_empresas }}</div>
                     <small class="text-muted">Clientes con plan Enterprise</small>
@@ -43,16 +56,22 @@
     </div>
 
     <div class="col-12">
-        <div class="card shadow p-4">
-            <div class="d-flex align-items-center justify-content-between mb-4">
+        <div class="card dashboard-report-chart-card h-100">
+            <div class="dashboard-report-chart-heading">
                 <div>
                     <h5 class="font-outfit fw-bold text-dark mb-1">Empresas por Plan Activo (SaaS)</h5>
                     <p class="text-muted fs-7 mb-0">Distribución de planes dentro de la plataforma.</p>
                 </div>
+                {% if has_saas_data %}
+                    <div class="dashboard-report-chart-actions">
+                        <button class="dashboard-chart-action" type="button" data-chart-toggle="saasPlanesChart" aria-pressed="false">Ocultar datos</button>
+                        <button class="dashboard-chart-action" type="button" data-chart-download="saasPlanesChart">Descargar PNG</button>
+                    </div>
+                {% endif %}
             </div>
 
             {% if has_saas_data %}
-            <div style="height: 420px; position: relative;">
+            <div class="dashboard-report-chart">
                 <canvas id="saasPlanesChart"></canvas>
             </div>
             {% else %}
@@ -64,28 +83,32 @@
     <div class="col-12">
         <div class="row g-3">
             <div class="col-sm-6 col-xl-3">
-                <div class="card p-4 shadow-sm metric-card h-100">
+                <div class="card dashboard-report-metric dashboard-report-metric--primary h-100">
+                    <span class="dashboard-report-metric__icon" aria-hidden="true">▤</span>
                     <div class="text-uppercase text-muted fs-8 mb-2">Total Clientes</div>
                     <div class="fw-bold display-6">{{ total_clientes }}</div>
                     <small class="text-muted">Clientes de tu empresa</small>
                 </div>
             </div>
             <div class="col-sm-6 col-xl-3">
-                <div class="card p-4 shadow-sm metric-card h-100">
+                <div class="card dashboard-report-metric dashboard-report-metric--active h-100">
+                    <span class="dashboard-report-metric__icon" aria-hidden="true">✓</span>
                     <div class="text-uppercase text-muted fs-8 mb-2">Clientes Activos</div>
                     <div class="fw-bold display-6">{{ activos }}</div>
                     <small class="text-muted">Clientes activos para seguimiento</small>
                 </div>
             </div>
             <div class="col-sm-6 col-xl-3">
-                <div class="card p-4 shadow-sm metric-card h-100">
+                <div class="card dashboard-report-metric dashboard-report-metric--prospects h-100">
+                    <span class="dashboard-report-metric__icon" aria-hidden="true">◎</span>
                     <div class="text-uppercase text-muted fs-8 mb-2">Prospectos</div>
                     <div class="fw-bold display-6">{{ prospectos }}</div>
                     <small class="text-muted">Oportunidades en la canalización</small>
                 </div>
             </div>
             <div class="col-sm-6 col-xl-3">
-                <div class="card p-4 shadow-sm metric-card h-100">
+                <div class="card dashboard-report-metric dashboard-report-metric--users h-100">
+                    <span class="dashboard-report-metric__icon" aria-hidden="true">♙</span>
                     <div class="text-uppercase text-muted fs-8 mb-2">Total Usuarios</div>
                     <div class="fw-bold display-6">{{ total_usuarios }}</div>
                     <small class="text-muted">Usuarios activos en la empresa</small>
@@ -95,15 +118,21 @@
     </div>
 
     <div class="col-lg-7">
-        <div class="card shadow p-4 h-100">
-            <div class="d-flex align-items-center justify-content-between mb-4">
+        <div class="card dashboard-report-chart-card h-100">
+            <div class="dashboard-report-chart-heading">
                 <div>
                     <h5 class="font-outfit fw-bold text-dark mb-1">Clientes por Estado</h5>
                     <p class="text-muted fs-7 mb-0">Estado actual de tus clientes dentro del embudo.</p>
                 </div>
+                {% if has_clientes_data %}
+                    <div class="dashboard-report-chart-actions">
+                        <button class="dashboard-chart-action" type="button" data-chart-toggle="clientesChart" aria-pressed="false">Ocultar datos</button>
+                        <button class="dashboard-chart-action" type="button" data-chart-download="clientesChart">Descargar PNG</button>
+                    </div>
+                {% endif %}
             </div>
             {% if has_clientes_data %}
-            <div style="height: 420px; position: relative;">
+            <div class="dashboard-report-chart">
                 <canvas id="clientesChart"></canvas>
             </div>
             {% else %}
@@ -112,15 +141,21 @@
         </div>
     </div>
     <div class="col-lg-5">
-        <div class="card shadow p-4 h-100">
-            <div class="d-flex align-items-center justify-content-between mb-4">
+        <div class="card dashboard-report-chart-card h-100">
+            <div class="dashboard-report-chart-heading">
                 <div>
                     <h5 class="font-outfit fw-bold text-dark mb-1">Usuarios por Rol</h5>
                     <p class="text-muted fs-7 mb-0">Composición de usuarios dentro de tu equipo.</p>
                 </div>
+                {% if has_usuarios_data %}
+                    <div class="dashboard-report-chart-actions">
+                        <button class="dashboard-chart-action" type="button" data-chart-toggle="usuariosChart" aria-pressed="false">Ocultar datos</button>
+                        <button class="dashboard-chart-action" type="button" data-chart-download="usuariosChart">Descargar PNG</button>
+                    </div>
+                {% endif %}
             </div>
             {% if has_usuarios_data %}
-            <div style="height: 420px; position: relative;">
+            <div class="dashboard-report-chart dashboard-report-chart--doughnut">
                 <canvas id="usuariosChart"></canvas>
             </div>
             {% else %}
@@ -139,11 +174,12 @@
 Chart.defaults.font.family = "'Inter', sans-serif";
 Chart.defaults.font.size = 12;
 Chart.defaults.color = '#64748b';
+const dashboardCharts = {};
 
 {% if superadmin %}
     const saasPlaneElement = document.getElementById('saasPlanesChart');
     if (saasPlaneElement) {
-        new Chart(saasPlaneElement.getContext('2d'), {
+        dashboardCharts.saasPlanesChart = new Chart(saasPlaneElement.getContext('2d'), {
             type: 'bar',
             data: {
                 labels: {{ planes_labels|tojson }},
@@ -186,7 +222,7 @@ Chart.defaults.color = '#64748b';
 {% else %}
     const clientesElement = document.getElementById('clientesChart');
     if (clientesElement) {
-        new Chart(clientesElement.getContext('2d'), {
+        dashboardCharts.clientesChart = new Chart(clientesElement.getContext('2d'), {
             type: 'bar',
             data: {
                 labels: {{ clientes_labels|tojson }},
@@ -227,7 +263,7 @@ Chart.defaults.color = '#64748b';
 
     const usuariosElement = document.getElementById('usuariosChart');
     if (usuariosElement) {
-        new Chart(usuariosElement.getContext('2d'), {
+        dashboardCharts.usuariosChart = new Chart(usuariosElement.getContext('2d'), {
             type: 'doughnut',
             data: {
                 labels: {{ usuarios_labels|tojson }},
@@ -258,5 +294,35 @@ Chart.defaults.color = '#64748b';
         });
     }
 {% endif %}
+
+document.querySelectorAll('[data-chart-toggle]').forEach((button) => {
+    button.addEventListener('click', () => {
+        const chart = dashboardCharts[button.dataset.chartToggle];
+        if (!chart || !chart.data.datasets.length) return;
+
+        const hidden = !chart.data.datasets[0].hidden;
+        chart.data.datasets.forEach((dataset) => {
+            dataset.hidden = hidden;
+        });
+        chart.update();
+        button.textContent = hidden ? 'Mostrar datos' : 'Ocultar datos';
+        button.setAttribute('aria-pressed', String(hidden));
+    });
+});
+
+document.querySelectorAll('[data-chart-download]').forEach((button) => {
+    button.addEventListener('click', () => {
+        const chart = dashboardCharts[button.dataset.chartDownload];
+        if (!chart) return;
+
+        const link = document.createElement('a');
+        link.href = chart.toBase64Image();
+        link.download = `${button.dataset.chartDownload}.png`;
+        link.click();
+    });
+});
+</script>
+<script nonce="{{ csp_nonce() }}">
+document.querySelector('[data-dashboard-print]')?.addEventListener('click', () => window.print());
 </script>
 {% endblock %}

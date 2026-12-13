@@ -1,10 +1,25 @@
+import hashlib
+import hmac
 import logging
 import os
+import secrets
 from urllib.parse import urlparse
 
 from email_validator import EmailNotValidError, validate_email
-from flask import Blueprint, flash, redirect, render_template, request, url_for
+from flask import (
+    Blueprint,
+    current_app,
+    flash,
+    g,
+    redirect,
+    render_template,
+    request,
+    session,
+    url_for,
+)
 from flask_login import current_user, login_required, login_user, logout_user
+from flask_wtf.csrf import generate_csrf
+from werkzeug.security import check_password_hash, generate_password_hash
 
 from ..extensions import db, limiter, login_manager
 from ..models import Empresa, Usuario
@@ -18,6 +33,19 @@ auth_bp = Blueprint("auth", __name__, url_prefix="/auth")
 _SUPERADMIN_EMAIL = (
     os.environ.get("SUPERADMIN_EMAIL", "Administracion@sistema.com").strip().casefold()
 )
+_LOGIN_DUMMY_PASSWORD_HASH = generate_password_hash(secrets.token_urlsafe(32))
+_LOGIN_MAX_PASSWORD_LENGTH = 1024
+
+
+def _login_account_rate_limit_key():
+    email = request.form.get("email", "")[:320].strip().casefold() or "<empty>"
+    secret_key = current_app.secret_key
+    if not isinstance(secret_key, str):
+        raise RuntimeError("SECRET_KEY debe ser una cadena.")
+    email_digest = hmac.new(
+        secret_key.encode("utf-8"), email.encode("utf-8"), hashlib.sha256
+    ).hexdigest()
+    return f"login-account:{email_digest}"
 
 
 @login_manager.user_loader
@@ -127,12 +155,14 @@ def registro():
 
 @auth_bp.route("/login", methods=["GET", "POST"])
 @limiter.limit("10 per minute", methods=["POST"])
+@limiter.limit("5 per minute", key_func=_login_account_rate_limit_key, methods=["POST"])
 def login():
     if current_user.is_authenticated:
         return redirect(url_for("dashboard.index"))
 
     if request.method == "POST":
-        email_raw = request.form.get("email", "").strip()
+        email_input = request.form.get("email", "")
+        email_raw = email_input.strip() if len(email_input) <= 320 else ""
         password = request.form.get("password", "")
 
         email = _validar_email(email_raw)
@@ -142,13 +172,24 @@ def login():
             email = email.casefold()
             usuario = Usuario.query.filter_by(email=email).first()
 
-        if usuario and usuario.verify_password(password):
+        if len(password) > _LOGIN_MAX_PASSWORD_LENGTH:
+            password_matches = False
+            check_password_hash(_LOGIN_DUMMY_PASSWORD_HASH, "oversized-login-password")
+        elif usuario:
+            password_matches = usuario.verify_password(password)
+        else:
+            password_matches = check_password_hash(_LOGIN_DUMMY_PASSWORD_HASH, password)
+
+        if usuario and password_matches:
 
             if usuario.email.strip().casefold() == _SUPERADMIN_EMAIL.strip().casefold():
                 if usuario.rol != "superadmin":
                     usuario.rol = "superadmin"
                     db.session.commit()
 
+            session.clear()
+            g.pop("csrf_token", None)
+            generate_csrf()
             login_user(usuario)
 
             registrar_auditoria(

@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Asignación automática de tareas{% endblock %}
+
+{% block body %}
+<main class="container py-3" style="max-width: 860px;">
+    <header class="mb-4">
+        <a class="small text-decoration-none" href="{{ url_for('billing.centro_gestion_empresa') }}">← Administración de empresa</a>
+        <span class="d-block text-primary fw-bold small mt-2">AUTOMATIZACIÓN</span>
+        <h1 class="font-outfit fw-bold text-dark m-0">Asignación automática</h1>
+        <p class="text-muted mb-0 mt-2">Las tareas nuevas sin responsable se asignarán a un miembro de {{ empresa.nombre }}.</p>
+    </header>
+
+    <section class="card border-0 shadow-sm">
+        <div class="card-body p-4">
+            <h2 class="h5 fw-bold">Estrategia de distribución</h2>
+            <p class="text-muted">La asignación manual que elijas al crear una tarea siempre tendrá prioridad.</p>
+
+            <form method="post">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                {% for valor, etiqueta in estrategias.items() %}
+                <label class="d-flex align-items-start gap-3 p-3 mb-2 border rounded-3">
+                    <input class="form-check-input mt-1" type="radio" name="estrategia_asignacion"
+                           value="{{ valor }}" {% if estrategia_actual == valor %}checked{% endif %} required>
+                    <span>
+                        <strong class="d-block">{{ etiqueta }}</strong>
+                        {% if valor == 'menos_pendientes' %}
+                        <small class="text-muted">Elige al miembro de la empresa con menos tareas pendientes. Si hay empate, usa el orden de los usuarios.</small>
+                        {% else %}
+                        <small class="text-muted">Distribuye las nuevas tareas en secuencia entre los miembros de la empresa.</small>
+                        {% endif %}
+                    </span>
+                </label>
+                {% endfor %}
+                <p class="small text-muted mt-3 mb-4">Se consideran usuarios existentes de la empresa, incluidos administradores. La carga actualizada no modifica tareas anteriores.</p>
+                <button class="btn btn-primary" type="submit">Guardar estrategia</button>
+            </form>
+        </div>
+    </section>
+</main>
+{% endblock %}

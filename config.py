@@ -26,12 +26,15 @@ class Config:
     REMEMBER_COOKIE_SAMESITE = "Lax"
     SESSION_COOKIE_SECURE = os.environ.get("SESSION_COOKIE_SECURE", "true" if ENVIRONMENT == "production" else "false").lower() == "true"
     REMEMBER_COOKIE_SECURE = os.environ.get("REMEMBER_COOKIE_SECURE", "true" if ENVIRONMENT == "production" else "false").lower() == "true"
-    PREFERRED_URL_SCHEME = "https"
+    PREFERRED_URL_SCHEME = "https" if ENVIRONMENT == "production" else "http"
     PERMANENT_SESSION_LIFETIME = timedelta(days=7)
     REMEMBER_COOKIE_DURATION = timedelta(days=30)
     WTF_CSRF_TIME_LIMIT = None
     WTF_CSRF_HEADERS = ["X-CSRFToken", "X-CSRF-Token"]
-    TALISMAN_STRICT_TRANSPORT_SECURITY = True
+    TALISMAN_STRICT_TRANSPORT_SECURITY = os.environ.get(
+        "TALISMAN_STRICT_TRANSPORT_SECURITY",
+        "true" if ENVIRONMENT == "production" else "false",
+    ).lower() == "true"
     TALISMAN_STRICT_TRANSPORT_SECURITY_MAX_AGE = 31536000
     TALISMAN_STRICT_TRANSPORT_SECURITY_INCLUDE_SUBDOMAINS = True
 

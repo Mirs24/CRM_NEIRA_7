@@ -1,0 +1,154 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Aviso global' if audiencia == 'global' else 'Aviso al personal' }}{% endblock %}
+
+{% block body %}
+<main class="announcement-admin">
+    <header class="announcement-admin__heading">
+        <div>
+            <span class="dashboard-section-heading__eyebrow">{{ 'COMUNICACIÓN DE LA PLATAFORMA' if audiencia == 'global' else 'COMUNICACIÓN INTERNA' }}</span>
+            <h1>{{ 'Aviso global' if audiencia == 'global' else 'Aviso al personal' }}</h1>
+            <p>
+                {% if audiencia == 'global' %}
+                    Envía un mensaje a todas las empresas. Los avisos internos de cada empresa se conservan de forma independiente.
+                {% else %}
+                    Envía un mensaje únicamente al personal de tu empresa. No se mostrará en otras empresas ni reemplazará avisos globales.
+                {% endif %}
+            </p>
+        </div>
+        <a class="btn btn-outline-secondary" href="{{ url_for('admin.centro_gestion_global') if audiencia == 'global' else url_for('billing.centro_gestion_empresa') }}">{{ '← Administración global' if audiencia == 'global' else '← Administración de empresa' }}</a>
+    </header>
+
+    <div class="row g-4 align-items-start">
+        <div class="col-lg-7">
+            <section class="card announcement-admin__composer">
+                <div class="announcement-admin__section-heading">
+                    <span class="announcement-admin__icon" aria-hidden="true">✎</span>
+                    <div>
+                        <h2>Redactar mensaje</h2>
+                        <p>El aviso aparece en la parte superior de la pantalla y se oculta automáticamente.</p>
+                    </div>
+                </div>
+                <form method="post" action="{{ accion }}" id="announcement-form">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <label class="form-label" for="announcement-message">Mensaje para el personal</label>
+                    <textarea class="form-control announcement-admin__textarea" id="announcement-message"
+                              name="mensaje" rows="4" maxlength="300" required
+                              placeholder="Escribe un aviso claro y breve..."></textarea>
+                    <div class="announcement-admin__message-meta">
+                        <span id="announcement-counter">0 / 300 caracteres</span>
+                        <span>El texto se mostrará de forma segura como contenido, no como código.</span>
+                    </div>
+
+                    <fieldset class="announcement-admin__duration">
+                        <legend>Tiempo visible</legend>
+                        <label class="announcement-admin__duration-option">
+                            <input type="radio" name="duracion_segundos" value="5">
+                            <span><strong>5 segundos</strong><small>Aviso breve</small></span>
+                        </label>
+                        <label class="announcement-admin__duration-option">
+                            <input type="radio" name="duracion_segundos" value="10" checked>
+                            <span><strong>10 segundos</strong><small>Recomendado</small></span>
+                        </label>
+                        <label class="announcement-admin__duration-option">
+                            <input type="radio" name="duracion_segundos" value="0">
+                            <span><strong>Permanente</strong><small>Hasta desactivarlo</small></span>
+                        </label>
+                    </fieldset>
+
+                    <div class="announcement-admin__live-preview">
+                        <span class="announcement-admin__preview-label">VISTA PREVIA</span>
+                        <div class="system-announcement system-announcement--{{ audiencia }}" id="announcement-preview">
+                            <span class="system-announcement__icon" aria-hidden="true">📣</span>
+                            <div class="system-announcement__content">
+                                <span class="system-announcement__audience">{{ 'Aviso global' if audiencia == 'global' else 'Aviso de tu empresa' }}</span>
+                                <p id="announcement-preview-message">Tu mensaje aparecerá aquí.</p>
+                            </div>
+                            <span class="system-announcement__dismiss" aria-hidden="true">×</span>
+                            <span class="system-announcement__timer" id="announcement-preview-timer"></span>
+                        </div>
+                    </div>
+
+                    <button class="btn btn-primary announcement-admin__publish" type="submit">
+                        {{ 'Enviar a todas las empresas' if audiencia == 'global' else 'Enviar al personal de mi empresa' }}
+                        <span aria-hidden="true">→</span>
+                    </button>
+                </form>
+            </section>
+        </div>
+
+        <div class="col-lg-5">
+            <section class="card announcement-admin__status">
+                <div class="announcement-admin__section-heading">
+                    <span class="announcement-admin__icon announcement-admin__icon--status" aria-hidden="true">{% if aviso_activo %}●{% else %}○{% endif %}</span>
+                    <div>
+                        <h2>Estado del aviso</h2>
+                        <p>Un aviso activo por audiencia; publicar otro reemplaza solo el anterior de la misma audiencia.</p>
+                    </div>
+                </div>
+
+                {% if aviso_activo %}
+                    <article class="announcement-admin__current">
+                        <span class="announcement-admin__current-label">ACTIVO · {{ 'PERMANENTE' if aviso_activo.duracion_segundos == 0 else aviso_activo.duracion_segundos ~ ' SEGUNDOS' }}</span>
+                        <p>{{ aviso_activo.mensaje }}</p>
+                        <small>Publicado {{ aviso_activo.fecha_creacion.strftime('%d/%m/%Y %H:%M') if aviso_activo.fecha_creacion else '' }}</small>
+                    </article>
+                    <form method="post" action="{{ url_for('admin.reenviar_aviso_global') if audiencia == 'global' else url_for('billing.reenviar_aviso_empresa') }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button class="btn btn-outline-primary w-100" type="submit">Enviar de nuevo</button>
+                    </form>
+                    <form method="post" action="{{ url_for('admin.desactivar_aviso_global') if audiencia == 'global' else url_for('billing.desactivar_aviso_empresa') }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button class="btn btn-outline-danger w-100" type="submit">Desactivar este aviso</button>
+                    </form>
+                {% else %}
+                    <div class="announcement-admin__empty">
+                        <span aria-hidden="true">✦</span>
+                        <strong>No hay avisos activos</strong>
+                        <p>Cuando publiques un mensaje, aparecerá aquí y en la parte superior de la pantalla de sus destinatarios.</p>
+                    </div>
+                {% endif %}
+
+                <div class="announcement-admin__note">
+                    <strong>Mensajes independientes</strong>
+                    <p class="mb-0">
+                        {% if audiencia == 'global' %}
+                            Este aviso se muestra junto con el aviso local de una empresa, si lo tiene habilitado. Nunca modifica avisos internos.
+                        {% else %}
+                            Solo se almacena para tu empresa. Los avisos globales siguen activos y se muestran por separado.
+                        {% endif %}
+                    </p>
+                </div>
+            </section>
+        </div>
+    </div>
+</main>
+{% endblock %}
+
+{% block scripts %}
+<script nonce="{{ csp_nonce() }}">
+(() => {
+    const message = document.getElementById('announcement-message');
+    const counter = document.getElementById('announcement-counter');
+    const previewMessage = document.getElementById('announcement-preview-message');
+    const previewTimer = document.getElementById('announcement-preview-timer');
+    const durations = document.querySelectorAll('input[name="duracion_segundos"]');
+
+    const updatePreview = () => {
+        counter.textContent = `${message.value.length} / 300 caracteres`;
+        previewMessage.textContent = message.value.trim() || 'Tu mensaje aparecerá aquí.';
+        const selected = document.querySelector('input[name="duracion_segundos"]:checked');
+        const selectedDuration = selected ? Number(selected.value) : 10;
+        previewTimer.hidden = selectedDuration === 0;
+        if (selectedDuration > 0) {
+            previewTimer.style.setProperty('--announcement-duration', `${selectedDuration}s`);
+        }
+        previewTimer.classList.remove('is-running');
+        requestAnimationFrame(() => previewTimer.classList.add('is-running'));
+    };
+
+    message.addEventListener('input', updatePreview);
+    durations.forEach((duration) => duration.addEventListener('change', updatePreview));
+    updatePreview();
+})();
+</script>
+{% endblock %}

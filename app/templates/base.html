@@ -30,10 +30,18 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet"
         crossorigin="anonymous">
     <!-- Custom CSS -->
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/base.css') }}?v=20260622">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/base.css') }}?v=20261102">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/announcements.css') }}?v=20261103">
 </head>
 
-<body>
+<body class="{% if system_background_type == 'video' %}has-system-background-video{% elif system_background_type == 'imagen' %}has-system-background-image{% endif %}"
+      data-system-background="{{ system_background_url or '' }}"
+      data-system-background-type="{{ system_background_type or '' }}">
+    {% if system_background_type == 'video' and system_background_url %}
+    <video class="system-background-video" autoplay muted loop playsinline aria-hidden="true" tabindex="-1">
+        <source src="{{ system_background_url }}" type="{{ 'video/mp4' if system_background_url.endswith('.mp4') else 'video/webm' }}">
+    </video>
+    {% endif %}
 
     <nav class="navbar navbar-expand-lg navbar-custom navbar-glass py-3 shadow-sm">
         <div class="container">
@@ -48,18 +56,33 @@
             <div class="collapse navbar-collapse" id="navbarNav">
                 <ul class="navbar-nav ms-auto align-items-lg-center">
                     {% if current_user.is_authenticated %}
-                    <li class="nav-item"><a class="nav-link px-3" href="{{ url_for('dashboard.index') }}">Dashboard</a>
-                    </li>
-                    <li class="nav-item"><a class="nav-link px-3"
-                            href="{{ url_for('crm.listar_clientes') }}">Clientes</a></li>
-                    {% if current_user.rol in ['admin', 'superadmin'] %}
+                        {% if can_access(current_user, 'dashboard.view') %}
+                        <li class="nav-item"><a class="nav-link px-3" href="{{ url_for('dashboard.index') }}">Dashboard</a></li>
+                        {% endif %}
+                        {% if can_access(current_user, 'clients.view_own') %}
+                        <li class="nav-item"><a class="nav-link px-3" href="{{ url_for('crm.listar_clientes') }}">Clientes</a></li>
+                        {% endif %}
+                        {% if can_access(current_user, 'followups.view') %}
+                        <li class="nav-item"><a class="nav-link px-3"
+                            href="{{ url_for('crm.listar_seguimientos') }}">Seguimientos</a></li>
+                        {% endif %}
+                        {% if can_access(current_user, 'users.view') %}
                     <li class="nav-item"><a class="nav-link px-3"
                             href="{{ url_for('dashboard.listar_usuarios') }}">Usuarios</a></li>
                     {% endif %}
+                        {% if can_access(current_user, 'reports.view') %}
                     <li class="nav-item"><a class="nav-link px-3"
                             href="{{ url_for('dashboard.reportes') }}">Reportes</a></li>
+                        {% endif %}
 
-                    {% if current_user.rol in ['admin', 'superadmin'] and current_user.empresa_id %}
+                        {% if current_user.empresa_id and (can_access(current_user, 'company.manage') or can_access(current_user, 'company.audit') or can_access(current_user, 'access.manage') or can_access(current_user, 'automation.manage') or can_access(current_user, 'activity.manage')) %}
+                    {% if current_user.rol == 'admin' %}
+                    <li class="nav-item">
+                        <a class="nav-link px-3 fw-semibold" href="{{ url_for('billing.centro_gestion_empresa') }}">
+                            🏢 Administración de empresa
+                        </a>
+                    </li>
+                    {% else %}
                     <li class="nav-item dropdown">
                         <a class="nav-link dropdown-toggle px-3" href="#" id="navbarBillingDropdown" role="button"
                             data-bs-toggle="dropdown" aria-expanded="false">
@@ -67,29 +90,34 @@
                         </a>
                         <ul class="dropdown-menu dropdown-menu-end shadow border-0 py-2 mt-2"
                             aria-labelledby="navbarBillingDropdown">
-                            <li><a class="dropdown-item py-2 px-4" href="{{ url_for('billing.gestionar_plan') }}">⚙️
-                                    Suscripción y Plan</a></li>
-                            <li><a class="dropdown-item py-2 px-4" href="{{ url_for('billing.api_panel') }}">🔑
-                                    Configuración API</a></li>
-                            <li><a class="dropdown-item py-2 px-4" href="{{ url_for('dashboard.auditoria') }}">📜
-                                    Auditoría de Empresa</a></li>
+                            {% if can_access(current_user, 'billing.manage') %}
+                                <li><a class="dropdown-item py-2 px-4" href="{{ url_for('billing.gestionar_plan') }}">⚙️ Suscripción y Plan</a></li>
+                            {% endif %}
+                            {% if can_access(current_user, 'api.manage') %}
+                                <li><a class="dropdown-item py-2 px-4" href="{{ url_for('billing.api_panel') }}">🔑 Configuración API</a></li>
+                            {% endif %}
+                            {% if current_user.rol == 'admin' %}
+                                <li><a class="dropdown-item py-2 px-4" href="{{ url_for('billing.configurar_acceso_seguimientos') }}">🔐 Acceso a seguimientos</a></li>
+                                    <li><a class="dropdown-item py-2 px-4" href="{{ url_for('billing.configurar_permisos_secciones') }}">🔐
+                                        Permisos por sección</a></li>
+                                    {% if can_manage_company_announcements %}
+                                    <li><a class="dropdown-item py-2 px-4" href="{{ url_for('billing.avisos_empresa') }}">📣 Aviso al personal</a></li>
+                                    {% endif %}
+                                    {% endif %}
+                            {% if can_access(current_user, 'company.audit') %}
+                                <li><a class="dropdown-item py-2 px-4" href="{{ url_for('dashboard.auditoria') }}">📜 Auditoría de Empresa</a></li>
+                            {% endif %}
                         </ul>
                     </li>
                     {% endif %}
+                    {% endif %}
 
-                    {% if current_user.rol == 'superadmin' %}
-                    <li class="nav-item dropdown">
-                        <a class="nav-link dropdown-toggle px-3 text-warning-custom fw-semibold" href="#"
-                            id="navbarAdminDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-                            👑 Superadmin
+                    {% if can_access(current_user, 'global.manage_companies') %}
+                    <li class="nav-item">
+                        <a class="nav-link px-3 text-warning-custom fw-semibold"
+                            href="{{ url_for('admin.centro_gestion_global') }}">
+                            👑 Administración global
                         </a>
-                        <ul class="dropdown-menu dropdown-menu-end shadow border-0 py-2 mt-2"
-                            aria-labelledby="navbarAdminDropdown">
-                            <li><a class="dropdown-item py-2 px-4" href="{{ url_for('admin.listar_empresas') }}">🏢
-                                    Gestionar Empresas</a></li>
-                            <li><a class="dropdown-item py-2 px-4" href="{{ url_for('admin.ver_auditoria') }}">📜
-                                    Auditoría Global</a></li>
-                        </ul>
                     </li>
                     {% endif %}
 
@@ -113,6 +141,29 @@
             </div>
         </div>
     </nav>
+
+    {% if avisos_sistema %}
+    <aside class="system-announcements container" aria-label="Avisos del sistema">
+        {% for aviso in avisos_sistema %}
+        <section class="system-announcement system-announcement--{{ aviso.audiencia }}"
+                 data-system-announcement
+                 data-announcement-id="{{ aviso.id }}"
+                 data-duration="{{ aviso.duracion_segundos }}"
+                 aria-live="polite">
+            <span class="system-announcement__icon" aria-hidden="true">📣</span>
+            <div class="system-announcement__content">
+                <span class="system-announcement__audience">{{ 'Aviso global' if aviso.audiencia == 'global' else 'Aviso de tu empresa' }}</span>
+                <p>{{ aviso.mensaje }}</p>
+            </div>
+            <button type="button" class="system-announcement__dismiss" data-dismiss-announcement
+                    aria-label="Cerrar aviso" title="Cerrar aviso">×</button>
+            {% if aviso.duracion_segundos > 0 %}
+            <span class="system-announcement__timer" aria-hidden="true"></span>
+            {% endif %}
+        </section>
+        {% endfor %}
+    </aside>
+    {% endif %}
 
     <div class="container py-5">
 
@@ -141,7 +192,8 @@
     <!-- Bootstrap 5 Bundle JS (includes Popper) -->
     <script nonce="{{ csp_nonce() }}" src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"
         crossorigin="anonymous"></script>
-    <script nonce="{{ csp_nonce() }}" src="{{ url_for('static', filename='js/base.js') }}"></script>
+    <script nonce="{{ csp_nonce() }}" src="{{ url_for('static', filename='js/base.js') }}?v=20261103"></script>
+    <script nonce="{{ csp_nonce() }}" src="{{ url_for('static', filename='js/announcements.js') }}?v=20261103"></script>
     {% block scripts %}{% endblock %}
 </body>
 

@@ -1,11 +1,14 @@
 import os
 
+from dotenv import load_dotenv
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
 from flask_login import LoginManager
 from flask_migrate import Migrate
 from flask_sqlalchemy import SQLAlchemy
 from flask_wtf.csrf import CSRFProtect
+
+load_dotenv()
 
 db = SQLAlchemy()
 login_manager = LoginManager()
@@ -23,3 +26,4 @@ limiter = Limiter(
 login_manager.login_view = "auth.login"
 login_manager.login_message = "Debes iniciar sesión para acceder a esta página."
 login_manager.login_message_category = "warning"
+login_manager.session_protection = "strong"

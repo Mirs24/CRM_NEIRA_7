@@ -1,13 +1,15 @@
 Despliegue seguro y recomendaciones para Mini CRM SaaS
 
 Resumen rápido
-- Aplicación Flask (Gunicorn) + PostgreSQL + Redis (opcional para rate-limiting).
+- Aplicación Flask (Gunicorn) + PostgreSQL + Redis (obligatorio en producción para rate-limiting).
 - En producción forzar HTTPS, cookies seguras y variables de entorno obligatorias.
+- El login limita intentos por IP y por cuenta; `REDIS_URL` debe estar configurada para compartir esos límites entre workers.
 
 Variables de entorno críticas
 - SECRET_KEY: Obligatoria. Genera con: python -c "import secrets; print(secrets.token_hex(32))"
 - DATABASE_URL: Obligatoria en producción (Postgres). Evita SQLite en producción.
-- REDIS_URL: Recomendado para Flask-Limiter en producción.
+- REDIS_URL: Obligatorio en producción para que Flask-Limiter comparta contadores entre workers.
+- SYSTEM_BACKGROUND_UPLOAD_DIR: Directorio persistente recomendado para fondos globales subidos por el superadmin. Si no se define, se usa `instance/uploads/system-background`; en despliegues con disco efímero, monta un volumen persistente y apunta esta variable al volumen.
 - SUPERADMIN_EMAIL y SUPERADMIN_PASSWORD: Proveer en entornos cerrados y rotar la contraseña.
 - FORCE_HTTPS: True en producción para permitir HTTP->HTTPS redirects de Talisman.
 
@@ -16,6 +18,7 @@ Gunicorn y proceso
 - Bandera recomendada en Procfile (ya incluida):
   web: gunicorn run:app --workers 4 --timeout 60 --preload --bind 0.0.0.0:$PORT
 - Ejecuta migraciones durante el build/deploy: `flask db upgrade`.
+- La migración de índices habilita `pg_trgm` en PostgreSQL para acelerar las búsquedas parciales; el usuario de base de datos debe poder crear esa extensión.
 
 Seguridad de contenedores
 - No ejecutar como root (Dockerfile ya crea usuario no privilegiado).
@@ -46,4 +49,3 @@ Monitoreo y alertas
 Notas finales
 - Antes de exponer el servicio al público, realiza un security review y escaneo SCA.
 - Revisa dependencias periódicamente y actualiza `requirements.txt`.
-

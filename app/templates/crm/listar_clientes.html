@@ -2,22 +2,72 @@
 {% block title %}Clientes{% endblock %}
 
 {% block body %}
+{% if current_user.rol == 'superadmin' %}
+<section class="card border-0 shadow-sm mb-4" aria-labelledby="empresa-clientes-heading">
+    <div class="card-body">
+        <div class="d-flex justify-content-between align-items-start flex-wrap gap-3">
+            <div>
+                <span class="text-uppercase text-primary fw-bold fs-8">Cartera por empresa</span>
+                <h2 id="empresa-clientes-heading" class="h5 fw-bold mt-1 mb-1">
+                    {% if empresa %}{{ empresa.nombre }}{% else %}Selecciona una empresa{% endif %}
+                </h2>
+                <p class="text-muted fs-7 mb-0">Los clientes se consultan por empresa; no se muestra una cartera global combinada.</p>
+            </div>
+            <form method="get" action="{{ url_for('crm.listar_clientes') }}" class="row g-2 align-items-end">
+                <div class="col-sm">
+                    <label class="form-label fs-7 fw-semibold" for="empresa-cliente">Empresa</label>
+                    <select class="form-select" id="empresa-cliente" name="empresa_id" required>
+                        <option value="">Selecciona una empresa...</option>
+                        {% for emp in empresas %}
+                            <option value="{{ emp.id }}" {% if empresa_id == emp.id %}selected{% endif %}>{{ emp.nombre }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-sm">
+                    <label class="form-label fs-7 fw-semibold" for="buscar-empresa-cliente">Buscar empresa</label>
+                    <input class="form-control" id="buscar-empresa-cliente" type="search" name="empresa_q"
+                           value="{{ empresa_q }}" placeholder="Nombre de empresa">
+                </div>
+                <div class="col-sm-auto">
+                    <button class="btn btn-primary" type="submit">Ver cartera</button>
+                </div>
+                {% if empresa_id %}
+                    <div class="col-sm-auto">
+                        <a class="btn btn-outline-secondary" href="{{ url_for('crm.listar_clientes') }}">Cambiar empresa</a>
+                    </div>
+                {% endif %}
+            </form>
+        </div>
+        <small class="d-block text-muted mt-2">Se muestran hasta 50 empresas. Usa la búsqueda para localizar otra.</small>
+    </div>
+</section>
+{% endif %}
+
+{% if current_user.rol != 'superadmin' or empresa_id %}
 <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
     <div>
         <h1 class="font-outfit fw-bold text-dark m-0 fs-3">Clientes Registrados</h1>
-        <p class="text-muted fs-7 mb-0">Gestiona los contactos comerciales de tu empresa.</p>
+        <p class="text-muted fs-7 mb-0">
+            {% if empresa %}Cartera de {{ empresa.nombre }}.{% else %}Gestiona los contactos comerciales de tu empresa.{% endif %}
+        </p>
     </div>
     <div class="d-flex gap-2 align-items-center flex-wrap">
+        {% if can_access(current_user, 'clients.manage_own') %}
+        <a href="{{ url_for('crm.importar_clientes', empresa_id=empresa_id) }}"
+           class="btn btn-outline-primary rounded-pill px-3 py-2 fw-semibold fs-7 d-flex align-items-center">
+            📤 Importar CSV
+        </a>
+        {% endif %}
         <!-- Fix #17: Botón exportar CSV -->
-        <a href="{{ url_for('crm.exportar_csv') }}"
+        <a href="{{ url_for('crm.exportar_csv', empresa_id=empresa_id) }}"
            class="btn btn-outline-success rounded-pill px-3 py-2 fw-semibold fs-7 d-flex align-items-center">
             📥 Exportar CSV
         </a>
-        <a href="{{ url_for('crm.kanban') }}"
+        <a href="{{ url_for('crm.kanban', empresa_id=empresa_id) }}"
            class="btn btn-outline-primary rounded-pill px-3 py-2 fw-semibold fs-7 d-flex align-items-center">
             📊 Vista Kanban
         </a>
-        <a href="{{ url_for('crm.papelera') }}"
+        <a href="{{ url_for('crm.papelera', empresa_id=empresa_id) }}"
            class="btn btn-outline-secondary rounded-pill px-3 py-2 fw-semibold fs-7 d-flex align-items-center position-relative">
             🗑️ Papelera
             {% if total_eliminados > 0 %}
@@ -26,7 +76,7 @@
                 </span>
             {% endif %}
         </a>
-        <a href="{{ url_for('crm.crear_cliente') }}"
+        <a href="{{ url_for('crm.crear_cliente', empresa_id=empresa_id) }}"
            class="btn btn-primary rounded-pill px-4 py-2 fw-semibold fs-7 d-flex align-items-center ms-2">
             <span class="fs-5 me-2">+</span> Nuevo Cliente
         </a>
@@ -36,26 +86,36 @@
 <!-- Fix #16: Buscador + filtro de estado -->
 <div class="card shadow border-0 mb-3">
     <div class="card-body py-3 px-4">
-        <div class="row g-2 align-items-center">
-            <div class="col-md-6">
-                <input type="text" id="buscador-clientes" class="form-control"
-                       placeholder="🔍 Buscar por nombre, email o teléfono..."
-                       oninput="filtrarClientes()">
+        <form method="get" action="{{ url_for('crm.listar_clientes') }}" class="row g-2 align-items-center">
+            {% if empresa_id %}<input type="hidden" name="empresa_id" value="{{ empresa_id }}">{% endif %}
+            <div class="col-md-5">
+                <label class="visually-hidden" for="buscador-clientes">Buscar clientes</label>
+                <input type="search" id="buscador-clientes" name="q" value="{{ q }}" class="form-control"
+                       placeholder="Buscar por nombre, email o teléfono...">
             </div>
             <div class="col-md-3">
-                <select id="filtro-estado" class="form-select" onchange="filtrarClientes()">
+                <label class="visually-hidden" for="filtro-estado">Filtrar por estado</label>
+                <select id="filtro-estado" name="estado" class="form-select">
                     <option value="">Todos los estados</option>
-                    <option value="activo">Activo</option>
-                    <option value="prospecto">Prospecto</option>
-                    <option value="inactivo">Inactivo</option>
+                    <option value="activo" {% if estado == 'activo' %}selected{% endif %}>Activo</option>
+                    <option value="prospecto" {% if estado == 'prospecto' %}selected{% endif %}>Prospecto</option>
+                    <option value="inactivo" {% if estado == 'inactivo' %}selected{% endif %}>Inactivo</option>
                 </select>
             </div>
-            <div class="col-md-3 text-end">
+            <div class="col-md-2">
+                <button type="submit" class="btn btn-primary w-100">Buscar</button>
+            </div>
+            <div class="col-md-2 text-md-end">
                 <span id="contador-clientes" class="text-muted fs-7 fw-semibold">
-                    {{ clientes|length }} cliente(s)
+                    {{ pagination.total }} cliente(s)
                 </span>
             </div>
-        </div>
+        </form>
+        {% if q or estado %}
+            <div class="text-end mt-2">
+                <a href="{{ url_for('crm.listar_clientes', empresa_id=empresa_id) }}" class="fs-7">Limpiar filtros</a>
+            </div>
+        {% endif %}
     </div>
 </div>
 
@@ -65,9 +125,6 @@
             <table class="table table-hover align-middle" id="tabla-clientes">
                 <thead>
                     <tr>
-                        {% if current_user.rol == 'superadmin' %}
-                            <th>Empresa</th>
-                        {% endif %}
                         <th>Nombre</th>
                         <th>Email</th>
                         <th>Teléfono</th>
@@ -77,14 +134,7 @@
                 </thead>
                 <tbody id="tbody-clientes">
                     {% for c in clientes %}
-                        <tr class="fila-cliente"
-                            data-nombre="{{ c.nombre | lower }}"
-                            data-email="{{ (c.email or '') | lower }}"
-                            data-telefono="{{ c.telefono or '' }}"
-                            data-estado="{{ c.estado | lower }}">
-                            {% if current_user.rol == 'superadmin' %}
-                                <td class="fw-semibold">{{ c.empresa.nombre if c.empresa else 'Sistema' }}</td>
-                            {% endif %}
+                        <tr class="fila-cliente">
                             <td>
                                 <div class="fw-bold text-dark">{{ c.nombre }}</div>
                             </td>
@@ -100,11 +150,15 @@
                             </td>
                             <td class="text-end">
                                 <div class="d-inline-flex gap-2">
-                                    <a href="{{ url_for('crm.editar_cliente', id=c.id) }}"
+                                    <a href="{{ url_for('crm.seguimientos_cliente', id=c.id, empresa_id=empresa_id) }}"
+                                       class="btn btn-outline-success btn-sm rounded-pill px-3 fs-8">
+                                        Seguimiento
+                                    </a>
+                                    <a href="{{ url_for('crm.editar_cliente', id=c.id, empresa_id=empresa_id) }}"
                                        class="btn btn-outline-primary btn-sm rounded-pill px-3 fs-8">
                                         Editar
                                     </a>
-                                    <form action="{{ url_for('crm.eliminar_cliente', id=c.id) }}"
+                                    <form action="{{ url_for('crm.eliminar_cliente', id=c.id, empresa_id=empresa_id) }}"
                                           method="POST" class="m-0"
                                           onsubmit="return confirm('¿Seguro que deseas eliminar a {{ c.nombre }}?');">
                                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -117,10 +171,10 @@
                         </tr>
                     {% else %}
                         <tr id="fila-vacia">
-                            <td colspan="{% if current_user.rol == 'superadmin' %}6{% else %}5{% endif %}"
+                            <td colspan="5"
                                 class="text-center py-5 text-muted">
                                 <div class="fs-1 mb-2">👥</div>
-                                No se encontraron clientes registrados.
+                                No se encontraron clientes{% if q or estado %} con esos criterios{% else %} registrados{% endif %}.
                             </td>
                         </tr>
                     {% endfor %}
@@ -129,53 +183,14 @@
         </div>
     </div>
 </div>
-
-<!-- Fila que se muestra cuando el filtro no encuentra resultados -->
-<div id="sin-resultados" class="text-center py-5 text-muted" style="display:none!important">
-    <div class="fs-1 mb-2">🔍</div>
-    <p>No se encontraron clientes con ese criterio.</p>
+{% else %}
+<div class="alert alert-info border-0 shadow-sm" role="status">
+    Selecciona una empresa para consultar su cartera. No hay resultados globales combinados.
 </div>
+{% endif %}
 {% endblock %}
 
 {% block scripts %}
-<script nonce="{{ csp_nonce() }}">
-// Fix #16: Filtrado en tiempo real por nombre, email, teléfono y estado
-function filtrarClientes() {
-    const texto = document.getElementById('buscador-clientes').value.toLowerCase().trim();
-    const estado = document.getElementById('filtro-estado').value.toLowerCase();
-    const filas = document.querySelectorAll('.fila-cliente');
-    let visibles = 0;
-
-    filas.forEach(function(fila) {
-        const nombre = fila.dataset.nombre || '';
-        const email = fila.dataset.email || '';
-        const telefono = fila.dataset.telefono || '';
-        const est = fila.dataset.estado || '';
-
-        const coincideTexto = !texto ||
-            nombre.includes(texto) ||
-            email.includes(texto) ||
-            telefono.includes(texto);
-
-        const coincideEstado = !estado || est === estado;
-
-        if (coincideTexto && coincideEstado) {
-            fila.style.display = '';
-            visibles++;
-        } else {
-            fila.style.display = 'none';
-        }
-    });
-
-    document.getElementById('contador-clientes').textContent = visibles + ' cliente(s)';
-
-    const sinResultados = document.getElementById('sin-resultados');
-    if (sinResultados) {
-        sinResultados.style.display = visibles === 0 ? 'block' : 'none';
-    }
-}
-</script>
-
 {# Paginacion #}
 {% if pagination and pagination.pages > 1 %}
 <nav aria-label="Paginacion de clientes" class="mt-4">
@@ -185,22 +200,22 @@ function filtrarClientes() {
         </small>
         <ul class="pagination pagination-sm mb-0">
             <li class="page-item {% if not pagination.has_prev %}disabled{% endif %}">
-                <a class="page-link" href="{% if pagination.has_prev %}{{ url_for('crm.listar_clientes', page=pagination.prev_num) }}{% else %}#{% endif %}">&laquo;</a>
+                <a class="page-link" href="{% if pagination.has_prev %}{{ url_for('crm.listar_clientes', page=pagination.prev_num, q=q or None, estado=estado or None, empresa_id=empresa_id) }}{% else %}#{% endif %}">&laquo;</a>
             </li>
             {% for p in pagination.iter_pages(left_edge=1, right_edge=1, left_current=2, right_current=2) %}
                 {% if p %}
                     <li class="page-item {% if p == pagination.page %}active{% endif %}">
-                        <a class="page-link" href="{{ url_for('crm.listar_clientes', page=p) }}">{{ p }}</a>
+                        <a class="page-link" href="{{ url_for('crm.listar_clientes', page=p, q=q or None, estado=estado or None, empresa_id=empresa_id) }}">{{ p }}</a>
                     </li>
                 {% else %}
                     <li class="page-item disabled"><span class="page-link">...</span></li>
                 {% endif %}
             {% endfor %}
             <li class="page-item {% if not pagination.has_next %}disabled{% endif %}">
-                <a class="page-link" href="{% if pagination.has_next %}{{ url_for('crm.listar_clientes', page=pagination.next_num) }}{% else %}#{% endif %}">&raquo;</a>
+                <a class="page-link" href="{% if pagination.has_next %}{{ url_for('crm.listar_clientes', page=pagination.next_num, q=q or None, estado=estado or None, empresa_id=empresa_id) }}{% else %}#{% endif %}">&raquo;</a>
             </li>
         </ul>
     </div>
 </nav>
 {% endif %}
-{% endblock %}
+{% endblock %}

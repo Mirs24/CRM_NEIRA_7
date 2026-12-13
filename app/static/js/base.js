@@ -321,6 +321,69 @@ function initTooltips() {
     });
 }
 
+function initSystemInteractions() {
+    const backgroundUrl = document.body.dataset.systemBackground;
+    if (backgroundUrl && document.body.dataset.systemBackgroundType === 'imagen') {
+        const safeBackgroundUrl = new URL(backgroundUrl, window.location.origin);
+        if (safeBackgroundUrl.origin === window.location.origin) {
+            document.body.style.backgroundImage = `linear-gradient(rgba(242, 247, 252, 0.78), rgba(233, 241, 250, 0.83)), url("${safeBackgroundUrl.href}")`;
+        }
+    }
+
+    document.querySelectorAll('.navbar-custom .nav-link[href]').forEach((link) => {
+        const linkUrl = new URL(link.href, window.location.origin);
+        if (linkUrl.origin === window.location.origin && linkUrl.pathname === window.location.pathname) {
+            link.classList.add('is-current');
+            link.setAttribute('aria-current', 'page');
+        }
+    });
+
+    document.addEventListener('submit', (event) => {
+        const form = event.target;
+        if (!(form instanceof HTMLFormElement) || event.defaultPrevented) return;
+        if (form.target === '_blank' || form.hasAttribute('data-no-loading')) return;
+        if (form.dataset.submitting === 'true') {
+            event.preventDefault();
+            return;
+        }
+
+        const submitter = event.submitter instanceof HTMLButtonElement
+            || event.submitter instanceof HTMLInputElement
+            ? event.submitter
+            : form.querySelector('button[type="submit"], input[type="submit"]');
+        if (!(submitter instanceof HTMLButtonElement || submitter instanceof HTMLInputElement)) return;
+        if (submitter.hasAttribute('data-no-loading')) return;
+
+        form.dataset.submitting = 'true';
+        form.setAttribute('aria-busy', 'true');
+        submitter.dataset.originalHtml = submitter instanceof HTMLButtonElement
+            ? submitter.innerHTML
+            : submitter.value;
+        if (submitter instanceof HTMLButtonElement) {
+            submitter.innerHTML = `<span class="system-submit-spinner" aria-hidden="true"></span>${submitter.textContent.trim() || 'Procesando...'}`;
+        } else {
+            submitter.value = 'Procesando...';
+        }
+        submitter.disabled = true;
+    });
+
+    window.addEventListener('pageshow', () => {
+        document.querySelectorAll('form[data-submitting="true"]').forEach((form) => {
+            form.removeAttribute('aria-busy');
+            delete form.dataset.submitting;
+            const submitter = form.querySelector(':disabled[data-original-html]');
+            if (!submitter) return;
+            if (submitter instanceof HTMLButtonElement) {
+                submitter.innerHTML = submitter.dataset.originalHtml || '';
+            } else if (submitter instanceof HTMLInputElement) {
+                submitter.value = submitter.dataset.originalHtml || '';
+            }
+            submitter.disabled = false;
+            delete submitter.dataset.originalHtml;
+        });
+    });
+}
+
 // Guardar tema
 function saveTheme(theme) {
 
@@ -403,6 +466,8 @@ document.addEventListener(
 
         initTooltips();
 
+        initSystemInteractions();
+
         loadTheme();
     }
 );
@@ -410,4 +475,3 @@ document.addEventListener(
 function toggleSidebar() {
     document.querySelector('.sidebar').classList.toggle('show');
 }
-

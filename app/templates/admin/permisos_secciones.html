@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}Permisos globales por sección{% endblock %}
+
+{% block body %}
+<div class="mb-4">
+    <a class="small text-decoration-none" href="{{ url_for('admin.centro_gestion_global') }}">← Administración global</a>
+    <h1 class="font-outfit fw-bold text-dark m-0 fs-3">Permisos globales por sección</h1>
+    <p class="text-muted fs-7 mb-0">Desactivar Ver bloquea toda la sección, incluida la gestión, para empresas y usuarios. Los overrides locales no pueden reactivarla.</p>
+</div>
+
+<form method="get" class="mb-3">
+    <label class="form-label" for="rol">Rol predeterminado</label>
+    <select id="rol" name="rol" class="form-select" onchange="this.form.submit()" style="max-width: 320px;">
+        <option value="admin" {% if rol == 'admin' %}selected{% endif %}>Admin de empresa</option>
+        <option value="usuario" {% if rol == 'usuario' %}selected{% endif %}>Usuario</option>
+    </select>
+</form>
+
+<form method="post" class="bg-white rounded shadow-sm p-3">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="rol" value="{{ rol }}">
+    <div class="table-responsive">
+        <table class="table align-middle">
+            <thead><tr><th>Sección</th><th class="text-center">Ver</th><th class="text-center">Gestionar</th></tr></thead>
+            <tbody>
+                {% for seccion, etiqueta in secciones.items() %}
+                    <tr>
+                        <th scope="row">{{ etiqueta }}</th>
+                        <td class="text-center"><input class="form-check-input" type="checkbox" name="ver_{{ seccion }}" {% if capacidades[seccion].view %}checked{% endif %} aria-label="Ver {{ etiqueta }}"></td>
+                        <td class="text-center"><input class="form-check-input" type="checkbox" name="gestionar_{{ seccion }}" {% if capacidades[seccion].manage %}checked{% endif %} aria-label="Gestionar {{ etiqueta }}"></td>
+                    </tr>
+                {% endfor %}
+                <tr><th scope="row">Administración global</th><td class="text-center">Solo superadmin</td><td class="text-center">Solo superadmin</td></tr>
+            </tbody>
+        </table>
+    </div>
+    <button class="btn btn-primary" type="submit">Guardar valores globales</button>
+</form>
+
+<section class="mt-5">
+    <div class="mb-3">
+        <h2 class="h4 font-outfit fw-bold text-dark mb-1">Avisos internos por empresa</h2>
+        <p class="text-muted mb-0">Habilita o deshabilita que cada administrador publique avisos para su propio personal. Esto no limita los avisos globales del superadmin.</p>
+    </div>
+    <form method="post" class="bg-white rounded shadow-sm p-3">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="modo" value="avisos_empresas">
+        <div class="table-responsive">
+            <table class="table align-middle">
+                <thead>
+                    <tr><th>Empresa</th><th>Plan</th><th class="text-center">Avisos locales</th></tr>
+                </thead>
+                <tbody>
+                    {% for empresa in empresas %}
+                        <tr>
+                            <th scope="row">{{ empresa.nombre }}</th>
+                            <td><span class="badge bg-light text-dark">{{ empresa.plan|capitalize }}</span></td>
+                            <td class="text-center">
+                                <div class="form-check form-switch d-inline-flex justify-content-center">
+                                    <input class="form-check-input" type="checkbox" role="switch"
+                                           id="avisos-{{ empresa.id }}" name="avisos_{{ empresa.id }}"
+                                           {% if avisos_habilitados.get(empresa.id, false) %}checked{% endif %}
+                                           aria-label="Habilitar avisos locales para {{ empresa.nombre }}">
+                                    <label class="visually-hidden" for="avisos-{{ empresa.id }}">Habilitar avisos locales para {{ empresa.nombre }}</label>
+                                </div>
+                                <span class="d-block small text-muted">{{ 'Habilitados' if avisos_habilitados.get(empresa.id, false) else 'Deshabilitados' }}</span>
+                            </td>
+                        </tr>
+                    {% else %}
+                        <tr><td colspan="3" class="text-center py-4 text-muted">No hay empresas registradas.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <button class="btn btn-primary" type="submit">Guardar disponibilidad por empresa</button>
+    </form>
+</section>
+{% endblock %}

@@ -11,6 +11,7 @@ Sistema CRM multi-tenant construido con Flask para gestión de clientes, usuario
 | Backend | Flask 3.1.3 + SQLAlchemy 2.0 |
 | Auth | Flask-Login + Flask-WTF (CSRF) |
 | Seguridad | Flask-Talisman (CSP/HSTS) + Flask-Limiter |
+| Login | Límite por IP y cuenta, hash ficticio anti-enumeración y protección de sesión |
 | DB Dev | SQLite |
 | DB Prod | PostgreSQL 16 |
 | Rate Limit | Flask-Limiter + Redis |
@@ -67,7 +68,7 @@ Ver [`.env.example`](.env.example) para la lista completa. Variables esenciales:
 |----------|-------------|-----------|
 | `SECRET_KEY` | Clave secreta Flask (mín. 32 chars aleatorios) | ✅ Siempre |
 | `DATABASE_URL` | URL de conexión a la BD | ✅ En producción |
-| `REDIS_URL` | URL de Redis para rate limiting | ⚠️ En producción |
+| `REDIS_URL` | URL compartida de Redis para rate limiting | ✅ En producción |
 | `SUPERADMIN_EMAIL` | Email del superadministrador global | ⚠️ Recomendado |
 | `FORCE_HTTPS` | Forzar HTTPS (`True`/`False`) | ⚠️ En producción |
 | `FLASK_ENV` | Entorno (`development`/`production`) | ✅ Siempre |
@@ -112,6 +113,18 @@ Endpoints disponibles:
 - `GET /api/v1/clientes/<id>` — Detalle de cliente
 - `PUT /api/v1/clientes/<id>` — Actualizar cliente
 - `DELETE /api/v1/clientes/<id>` — Eliminar cliente (soft delete)
+
+El listado acepta `page` y `per_page`; por defecto devuelve 50 clientes y limita cada respuesta a un máximo de 100. La respuesta conserva `data` como lista e incluye `pagination` con el total y los enlaces lógicos de página.
+
+## Seguimiento de clientes
+
+Los seguimientos permiten registrar tareas, llamadas, reuniones, correos y notas por cliente. Las tareas tienen vencimiento y pueden asignarse a un usuario de la misma empresa. La política de acceso predeterminada la configura el superadmin; cada administrador de empresa puede heredarla o establecer una política propia. Las opciones son creador/responsable, administradores/responsable, toda la empresa o usuarios seleccionados.
+
+Los permisos de navegación y operación se administran por sección con capacidades independientes de ver y gestionar. El superadmin configura los accesos globales por rol en `/admin/permisos-secciones`; un permiso global deshabilitado es un bloqueo que no pueden reabrir los overrides de empresa o usuario. Si no hay un bloqueo global, se aplican los overrides de usuario, empresa, global y finalmente los valores predeterminados del rol. Las secciones incluyen Empresa, Acceso y equipo, Automatización, Actividad y Auditoría. Administración global siempre queda reservada al superadmin.
+
+El dashboard alerta sobre clientes activos o prospectos cuyo último seguimiento (o fecha de alta, si aún no tienen actividad) supera 7 días. Las tareas nuevas sin responsable se asignan automáticamente entre las cuentas de usuario asociadas a la empresa; el admin puede elegir entre menor cantidad de tareas pendientes o rotación en `/billing/automatizacion/asignacion`. La selección manual de responsable tiene prioridad y las tareas existentes no se reasignan.
+
+Tras desplegar una actualización, aplica las migraciones con `flask db upgrade`.
 
 ## 🏥 Health Check
 

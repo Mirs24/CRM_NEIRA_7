@@ -1,10 +1,27 @@
 from datetime import datetime, timezone
 
 from flask_login import UserMixin
+from sqlalchemy import CheckConstraint, Index, UniqueConstraint
 from sqlalchemy.orm import validates
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from app.extensions import db
+
+seguimientos_compartidos = db.Table(
+    "seguimientos_compartidos",
+    db.Column(
+        "seguimiento_id",
+        db.Integer,
+        db.ForeignKey("seguimientos_cliente.id", ondelete="CASCADE"),
+        primary_key=True,
+    ),
+    db.Column(
+        "usuario_id",
+        db.Integer,
+        db.ForeignKey("usuarios.id", ondelete="CASCADE"),
+        primary_key=True,
+    ),
+)
 
 
 class Empresa(db.Model):
@@ -13,6 +30,7 @@ class Empresa(db.Model):
     nombre = db.Column(db.String(150), unique=True, nullable=False)
     plan = db.Column(db.String(50), nullable=False, default="free")
     limite_clientes = db.Column(db.Integer, nullable=False, default=5)
+    politica_acceso_seguimientos = db.Column(db.String(40), nullable=True)
     fecha_creacion = db.Column(
         db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
     )
@@ -33,12 +51,16 @@ class Empresa(db.Model):
 
 class Usuario(db.Model, UserMixin):
     __tablename__ = "usuarios"
+    __table_args__ = (
+        Index("ix_usuarios_empresa_fecha", "empresa_id", "fecha_creacion"),
+        Index("ix_usuarios_fecha", "fecha_creacion"),
+    )
     id = db.Column(db.Integer, primary_key=True)
     email = db.Column(db.String(150), unique=True, nullable=False)
     password_hash = db.Column(db.String(255), nullable=False)
     rol = db.Column(db.String(50), nullable=False, default="usuario")
     empresa_id = db.Column(
-        db.Integer, db.ForeignKey("empresas.id"), nullable=True, index=True
+        db.Integer, db.ForeignKey("empresas.id"), nullable=True
     )
     api_token = db.Column(db.String(150), unique=True, nullable=True, index=True)
     fecha_creacion = db.Column(
@@ -68,31 +90,216 @@ class Usuario(db.Model, UserMixin):
 
 class Cliente(db.Model):
     __tablename__ = "clientes"
+    __table_args__ = (
+        Index(
+            "ix_clientes_empresa_deleted_fecha",
+            "empresa_id",
+            "deleted_at",
+            "fecha_creacion",
+        ),
+        Index(
+            "ix_clientes_empresa_estado_deleted_fecha",
+            "empresa_id",
+            "estado",
+            "deleted_at",
+            "fecha_creacion",
+        ),
+        Index("ix_clientes_deleted_fecha", "deleted_at", "fecha_creacion"),
+    )
     id = db.Column(db.Integer, primary_key=True)
     nombre = db.Column(db.String(150), nullable=False)
     email = db.Column(db.String(150), nullable=True)
     telefono = db.Column(db.String(50), nullable=True)
     estado = db.Column(db.String(50), nullable=False, default="prospecto")
     empresa_id = db.Column(
-        db.Integer, db.ForeignKey("empresas.id"), nullable=False, index=True
+        db.Integer, db.ForeignKey("empresas.id"), nullable=False
     )
     deleted_at = db.Column(db.DateTime, nullable=True)
     fecha_creacion = db.Column(
         db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
+    )
+    seguimientos = db.relationship(
+        "SeguimientoCliente",
+        back_populates="cliente",
+        cascade="all, delete-orphan",
     )
 
     def __repr__(self):
         return f"<Cliente {self.nombre}>"
 
 
+class SeguimientoCliente(db.Model):
+    __tablename__ = "seguimientos_cliente"
+    __table_args__ = (
+        Index(
+            "ix_seguimientos_empresa_estado_vencimiento",
+            "empresa_id",
+            "estado",
+            "fecha_vencimiento",
+        ),
+        Index(
+            "ix_seguimientos_cliente_fecha",
+            "cliente_id",
+            "fecha_creacion",
+        ),
+        Index(
+            "ix_seguimientos_responsable_estado_vencimiento",
+            "responsable_id",
+            "estado",
+            "fecha_vencimiento",
+        ),
+    )
+    id = db.Column(db.Integer, primary_key=True)
+    empresa_id = db.Column(
+        db.Integer,
+        db.ForeignKey("empresas.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    cliente_id = db.Column(
+        db.Integer,
+        db.ForeignKey("clientes.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    creado_por_id = db.Column(
+        db.Integer, db.ForeignKey("usuarios.id", ondelete="SET NULL"), nullable=True
+    )
+    responsable_id = db.Column(
+        db.Integer, db.ForeignKey("usuarios.id", ondelete="SET NULL"), nullable=True
+    )
+    tipo = db.Column(db.String(20), nullable=False)
+    titulo = db.Column(db.String(200), nullable=False)
+    descripcion = db.Column(db.Text, nullable=True)
+    estado = db.Column(db.String(20), nullable=False, default="pendiente")
+    fecha_vencimiento = db.Column(db.Date, nullable=True)
+    fecha_creacion = db.Column(
+        db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
+    )
+    completado_en = db.Column(db.DateTime(timezone=True), nullable=True)
+
+    cliente = db.relationship("Cliente", back_populates="seguimientos")
+    empresa = db.relationship("Empresa")
+    creador = db.relationship("Usuario", foreign_keys=[creado_por_id])
+    responsable = db.relationship("Usuario", foreign_keys=[responsable_id])
+    usuarios_compartidos = db.relationship(
+        "Usuario", secondary=seguimientos_compartidos, lazy="selectin"
+    )
+
+
+class ConfiguracionAutomatizacionEmpresa(db.Model):
+    __tablename__ = "configuracion_automatizacion_empresa"
+    __table_args__ = (
+        CheckConstraint(
+            "estrategia_asignacion IN ('menos_pendientes', 'rotacion')",
+            name="ck_config_automatizacion_estrategia",
+        ),
+    )
+    empresa_id = db.Column(
+        db.Integer,
+        db.ForeignKey("empresas.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    estrategia_asignacion = db.Column(
+        db.String(30), nullable=False, default="menos_pendientes"
+    )
+    ultimo_responsable_auto_id = db.Column(
+        db.Integer,
+        db.ForeignKey("usuarios.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    actualizado_en = db.Column(
+        db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
+    )
+
+
+class ConfiguracionSistema(db.Model):
+    __tablename__ = "configuracion_sistema"
+    id = db.Column(db.Integer, primary_key=True, default=1)
+    politica_acceso_seguimientos = db.Column(
+        db.String(40), nullable=False, default="administradores_responsables"
+    )
+    fondo_archivo = db.Column(db.String(80), nullable=True)
+    fondo_tipo = db.Column(db.String(10), nullable=True)
+
+
+class ConfiguracionAvisosEmpresa(db.Model):
+    __tablename__ = "configuracion_avisos_empresa"
+    empresa_id = db.Column(
+        db.Integer,
+        db.ForeignKey("empresas.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    habilitado = db.Column(db.Boolean, nullable=False, default=False)
+    actualizado_en = db.Column(
+        db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
+    )
+
+
+class AvisoSistema(db.Model):
+    __tablename__ = "avisos_sistema"
+    __table_args__ = (
+        CheckConstraint(
+            "(audiencia = 'global' AND empresa_id IS NULL) "
+            "OR (audiencia = 'empresa' AND empresa_id IS NOT NULL)",
+            name="ck_avisos_sistema_audiencia_empresa",
+        ),
+        CheckConstraint(
+            "duracion_segundos IN (0, 5, 10)",
+            name="ck_avisos_sistema_duracion",
+        ),
+        Index(
+            "ix_avisos_sistema_audiencia_empresa_activo",
+            "audiencia",
+            "empresa_id",
+            "activo",
+        ),
+    )
+    id = db.Column(db.Integer, primary_key=True)
+    audiencia = db.Column(db.String(10), nullable=False)
+    empresa_id = db.Column(
+        db.Integer,
+        db.ForeignKey("empresas.id", ondelete="CASCADE"),
+        nullable=True,
+    )
+    mensaje = db.Column(db.String(300), nullable=False)
+    duracion_segundos = db.Column(db.Integer, nullable=False, default=10)
+    activo = db.Column(db.Boolean, nullable=False, default=True)
+    creado_por_id = db.Column(
+        db.Integer, db.ForeignKey("usuarios.id", ondelete="SET NULL"), nullable=True
+    )
+    fecha_creacion = db.Column(
+        db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
+    )
+
+
+class PermisoSeccion(db.Model):
+    __tablename__ = "permisos_seccion"
+    __table_args__ = (
+        UniqueConstraint(
+            "nivel", "scope_id", "rol", "seccion", name="uq_permisos_seccion_scope"
+        ),
+        Index("ix_permisos_seccion_lookup", "nivel", "scope_id", "rol", "seccion"),
+    )
+    id = db.Column(db.Integer, primary_key=True)
+    nivel = db.Column(db.String(20), nullable=False)
+    scope_id = db.Column(db.Integer, nullable=False, default=0)
+    rol = db.Column(db.String(20), nullable=False, default="")
+    seccion = db.Column(db.String(40), nullable=False)
+    puede_ver = db.Column(db.Boolean, nullable=True)
+    puede_gestionar = db.Column(db.Boolean, nullable=True)
+
+
 class Auditoria(db.Model):
     __tablename__ = "auditorias"
+    __table_args__ = (
+        Index("ix_auditorias_empresa_timestamp", "empresa_id", "timestamp"),
+        Index("ix_auditorias_timestamp", "timestamp"),
+    )
     id = db.Column(db.Integer, primary_key=True)
     usuario_id = db.Column(
         db.Integer, db.ForeignKey("usuarios.id"), nullable=True, index=True
     )
     empresa_id = db.Column(
-        db.Integer, db.ForeignKey("empresas.id"), nullable=True, index=True
+        db.Integer, db.ForeignKey("empresas.id"), nullable=True
     )
     accion = db.Column(db.String(255), nullable=False)
     ip_address = db.Column(db.String(50), nullable=True)

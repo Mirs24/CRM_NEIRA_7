@@ -1,0 +1,172 @@
+{% extends "base.html" %}
+{% block title %}Fondo visual del sistema{% endblock %}
+{% block head_extra %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}?v=20261102">
+{% endblock %}
+
+{% block body %}
+<div class="admin-background-page">
+    <header class="admin-background-heading">
+        <div>
+            <span class="dashboard-section-heading__eyebrow">PERSONALIZACIÓN GLOBAL</span>
+            <h1 class="font-outfit fw-bold text-dark mb-1">Fondo visual del sistema</h1>
+            <p class="text-muted mb-0">Personaliza el fondo que se muestra en las pantallas de todas las empresas.</p>
+        </div>
+        <a href="{{ url_for('admin.centro_gestion_global') }}" class="btn btn-outline-secondary">← Administración global</a>
+    </header>
+
+    <div class="row g-4 align-items-start">
+        <div class="col-lg-7">
+            <section class="card admin-background-card">
+                <div class="admin-background-card__heading">
+                    <span class="admin-background-card__icon" aria-hidden="true">▧</span>
+                    <div>
+                        <h2 class="h5 fw-bold mb-1">Subir un nuevo fondo</h2>
+                        <p class="text-muted small mb-0">Imágenes o videos compatibles, hasta 50 MB.</p>
+                    </div>
+                </div>
+                <form method="post" enctype="multipart/form-data" id="system-background-form">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div class="admin-background-dropzone" id="background-dropzone">
+                        <span class="admin-background-dropzone__icon" aria-hidden="true">↑</span>
+                        <label for="system-background-file" class="form-label mb-1">Selecciona un archivo</label>
+                        <span class="text-muted small">JPG, PNG, WEBP, GIF, MP4 o WEBM</span>
+                        <input class="form-control mt-3" type="file" id="system-background-file" name="fondo"
+                               accept=".jpg,.jpeg,.png,.webp,.gif,.mp4,.webm,image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm"
+                               required>
+                        <div class="form-text">Los videos se reproducen en silencio y en bucle para que el fondo no interrumpa el uso.</div>
+                    </div>
+
+                    <div class="admin-background-preview" id="background-preview" hidden>
+                        <div class="admin-background-preview__heading">
+                            <span class="small fw-semibold">Vista previa del archivo seleccionado</span>
+                            <button type="button" class="admin-background-preview__clear" id="clear-background-preview">Quitar selección</button>
+                        </div>
+                        <img id="background-preview-image" alt="Vista previa del fondo seleccionado" hidden>
+                        <video id="background-preview-video" muted loop playsinline controls hidden></video>
+                        <p id="background-preview-name" class="small text-muted mb-0"></p>
+                    </div>
+
+                    <div class="d-flex flex-wrap gap-2 mt-4">
+                        <button class="btn btn-primary px-4" type="submit">Guardar y aplicar a todo el sistema</button>
+                        {% if configuracion and configuracion.fondo_archivo %}
+                            <button class="btn btn-outline-secondary" type="button" id="preview-current-background">Ver fondo actual</button>
+                        {% endif %}
+                    </div>
+                </form>
+
+                {% if configuracion and configuracion.fondo_archivo %}
+                    <form method="post" action="{{ url_for('admin.eliminar_fondo_sistema') }}" class="mt-3"
+                          onsubmit="return confirm('¿Restablecer el fondo predeterminado del sistema?');">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button class="btn btn-link btn-sm text-danger px-0" type="submit">Restablecer fondo predeterminado</button>
+                    </form>
+                {% endif %}
+            </section>
+        </div>
+
+        <div class="col-lg-5">
+            <section class="card admin-background-current h-100">
+                <div class="admin-background-current__heading">
+                    <span class="dashboard-section-heading__eyebrow mb-1">ESTADO ACTUAL</span>
+                    <h2 class="h5 fw-bold mb-0">Fondo del sistema</h2>
+                </div>
+                {% if configuracion and configuracion.fondo_archivo %}
+                    <div class="admin-background-current__preview">
+                        {% if configuracion.fondo_tipo == 'video' %}
+                            <video src="{{ url_for('admin.servir_fondo_sistema', filename=configuracion.fondo_archivo) }}" muted loop autoplay playsinline controls></video>
+                        {% else %}
+                            <img src="{{ url_for('admin.servir_fondo_sistema', filename=configuracion.fondo_archivo) }}" alt="Fondo actual del sistema">
+                        {% endif %}
+                    </div>
+                    <div class="admin-background-current__details">
+                        <span class="badge bg-success-subtle text-success-emphasis">Personalizado activo</span>
+                        <span class="small text-muted">{{ configuracion.fondo_tipo|capitalize }} · {{ configuracion.fondo_archivo.rsplit('.', 1)[-1]|upper }}</span>
+                    </div>
+                {% else %}
+                    <div class="admin-background-current__empty">
+                        <span aria-hidden="true">✦</span>
+                        <h3 class="h6 fw-bold">Diseño predeterminado</h3>
+                        <p class="small text-muted mb-0">Aún no se ha configurado un fondo personalizado. La apariencia actual del sistema se mantiene activa.</p>
+                    </div>
+                {% endif %}
+                <div class="admin-background-note">
+                    <strong>Se aplica globalmente</strong>
+                    <p class="small mb-0">El fondo se verá en el acceso y en las páginas del sistema. Los videos se reproducen silenciados y se adaptan al tamaño de la pantalla.</p>
+                </div>
+            </section>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script nonce="{{ csp_nonce() }}">
+(() => {
+    const input = document.getElementById('system-background-file');
+    const preview = document.getElementById('background-preview');
+    const image = document.getElementById('background-preview-image');
+    const video = document.getElementById('background-preview-video');
+    const fileName = document.getElementById('background-preview-name');
+    const clearButton = document.getElementById('clear-background-preview');
+    let previewUrl = null;
+
+    const clearPreview = (clearInput = true) => {
+        if (previewUrl) URL.revokeObjectURL(previewUrl);
+        previewUrl = null;
+        if (clearInput) input.value = '';
+        preview.hidden = true;
+        image.hidden = true;
+        image.removeAttribute('src');
+        video.pause();
+        video.hidden = true;
+        video.removeAttribute('src');
+        video.load();
+        fileName.textContent = '';
+    };
+
+    input.addEventListener('change', () => {
+        const file = input.files[0];
+        clearPreview(false);
+        input.setCustomValidity('');
+        if (!file) return;
+        if (file.size > 50 * 1024 * 1024) {
+            input.setCustomValidity('El archivo supera el límite de 50 MB.');
+            input.reportValidity();
+            return;
+        }
+
+        previewUrl = URL.createObjectURL(file);
+        preview.hidden = false;
+        fileName.textContent = `${file.name} · ${(file.size / (1024 * 1024)).toFixed(1)} MB`;
+        const extension = file.name.split('.').pop().toLowerCase();
+        if (file.type.startsWith('image/') || ['jpg', 'jpeg', 'png', 'webp', 'gif'].includes(extension)) {
+            image.src = previewUrl;
+            image.hidden = false;
+        } else if (file.type.startsWith('video/') || ['mp4', 'webm'].includes(extension)) {
+            video.src = previewUrl;
+            video.hidden = false;
+        }
+    });
+
+    clearButton.addEventListener('click', clearPreview);
+    const currentPreviewButton = document.getElementById('preview-current-background');
+    if (currentPreviewButton) {
+        currentPreviewButton.addEventListener('click', () => {
+            document.querySelector('.admin-background-current__preview')?.scrollIntoView({
+                behavior: 'smooth',
+                block: 'center',
+            });
+        });
+    }
+
+    document.getElementById('system-background-form').addEventListener('submit', (event) => {
+        if (!input.files.length) {
+            event.preventDefault();
+            input.focus();
+            input.reportValidity();
+        }
+    });
+})();
+</script>
+{% endblock %}

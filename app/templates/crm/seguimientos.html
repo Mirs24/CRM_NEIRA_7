@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% block title %}Seguimiento {% endblock %}
+
+{% block body %}
+{% if current_user.rol == 'superadmin' %}
+<section class="card border-0 shadow-sm mb-4">
+    <div class="card-body d-flex justify-content-between align-items-start flex-wrap gap-3">
+        <div>
+            <span class="text-uppercase text-primary fw-bold fs-8">Seguimientos por empresa</span>
+            <h2 class="h5 fw-bold mt-1 mb-1">{{ empresa.nombre if empresa else 'Selecciona una empresa' }}</h2>
+            <p class="text-muted fs-7 mb-0">La actividad se consulta por empresa, sin combinar carteras.</p>
+        </div>
+        <form method="get" action="{{ url_for('crm.listar_seguimientos') }}" class="row g-2 align-items-end">
+            <div class="col-sm">
+                <label for="empresa-seguimientos" class="form-label fs-7 fw-semibold">Empresa</label>
+                <select id="empresa-seguimientos" name="empresa_id" class="form-select" required>
+                    <option value="">Selecciona una empresa...</option>
+                    {% for emp in empresas %}
+                        <option value="{{ emp.id }}" {% if empresa_id == emp.id %}selected{% endif %}>{{ emp.nombre }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-sm">
+                <label for="buscar-empresa-seguimientos" class="form-label fs-7 fw-semibold">Buscar empresa</label>
+                <input id="buscar-empresa-seguimientos" class="form-control" type="search" name="empresa_q"
+                       value="{{ empresa_q }}" placeholder="Nombre de empresa">
+            </div>
+            <div class="col-sm-auto"><button type="submit" class="btn btn-primary">Ver actividad</button></div>
+        </form>
+    </div>
+</section>
+{% endif %}
+
+{% if current_user.rol != 'superadmin' or empresa_id %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
+    <div>
+        <h1 class="font-outfit fw-bold text-dark m-0 fs-3">Seguimiento de clientes</h1>
+        <p class="text-muted fs-7 mb-0">
+            {% if empresa %}Actividad de {{ empresa.nombre }}.{% else %}Tareas pendientes e historial de actividad comercial.{% endif %}
+        </p>
+    </div>
+    <a href="{{ url_for('crm.listar_clientes', empresa_id=empresa_id) }}" class="btn btn-outline-primary">Ver clientes</a>
+</div>
+
+<form method="get" class="row g-2 align-items-end mb-3">
+    {% if empresa_id %}<input type="hidden" name="empresa_id" value="{{ empresa_id }}">{% endif %}
+    <div class="col-sm-5 col-md-3">
+        <label for="estado-seguimiento" class="form-label fs-7">Estado</label>
+        <select id="estado-seguimiento" name="estado" class="form-select">
+            <option value="pendiente" {% if estado == 'pendiente' %}selected{% endif %}>Pendientes</option>
+            <option value="completada" {% if estado == 'completada' %}selected{% endif %}>Completadas</option>
+            <option value="todos" {% if estado == 'todos' %}selected{% endif %}>Todas</option>
+        </select>
+    </div>
+    <div class="col-sm-4 col-md-2">
+        <button type="submit" class="btn btn-primary w-100">Filtrar</button>
+    </div>
+</form>
+
+<div class="table-responsive bg-white rounded shadow-sm">
+    <table class="table table-hover align-middle mb-0">
+        <thead>
+            <tr>
+                <th>Seguimiento</th>
+                <th>Cliente</th>
+                {% if current_user.rol == 'superadmin' %}<th>Empresa</th>{% endif %}
+                <th>Responsable</th>
+                <th>Vencimiento</th>
+                <th>Estado</th>
+                <th class="text-end">Acciones</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in pagination.items %}
+                <tr>
+                    <td>
+                        <span class="badge bg-light text-dark border mb-1">{{ item.tipo|capitalize }}</span>
+                        <div class="fw-semibold">{{ item.titulo }}</div>
+                    </td>
+                    <td><a href="{{ url_for('crm.seguimientos_cliente', id=item.cliente_id, empresa_id=empresa_id) }}">{{ item.cliente.nombre }}</a></td>
+                    {% if current_user.rol == 'superadmin' %}<td>{{ item.empresa.nombre }}</td>{% endif %}
+                    <td>{{ item.responsable.email if item.responsable else 'Sin responsable' }}</td>
+                    <td>{{ item.fecha_vencimiento.strftime('%d/%m/%Y') if item.fecha_vencimiento else '-' }}</td>
+                    <td>
+                        {% if item.estado == 'pendiente' and item.fecha_vencimiento and item.fecha_vencimiento < hoy %}
+                            <span class="badge bg-danger">Vencida</span>
+                        {% elif item.estado == 'pendiente' %}
+                            <span class="badge bg-warning text-dark">Pendiente</span>
+                        {% else %}
+                            <span class="badge bg-success">Completada</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-end">
+                        {% if item.tipo == 'tarea' and item.estado == 'pendiente' %}
+                            <form method="post" action="{{ url_for('crm.completar_seguimiento', id=item.id, empresa_id=empresa_id) }}" class="d-inline">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button class="btn btn-sm btn-outline-success" type="submit">Completar</button>
+                            </form>
+                        {% endif %}
+                        <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('crm.seguimientos_cliente', id=item.cliente_id, empresa_id=empresa_id) }}">Abrir</a>
+                    </td>
+                </tr>
+            {% else %}
+                <tr><td colspan="{% if current_user.rol == 'superadmin' %}7{% else %}6{% endif %}" class="text-center py-5 text-muted">No hay seguimientos para este filtro.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+{% if pagination.pages > 1 %}
+<nav class="mt-4" aria-label="Paginación de seguimientos">
+    <div class="d-flex justify-content-between align-items-center">
+        <small class="text-muted">Página {{ pagination.page }} de {{ pagination.pages }} · {{ pagination.total }} registros</small>
+        <div class="btn-group">
+            <a class="btn btn-outline-secondary {% if not pagination.has_prev %}disabled{% endif %}" href="{{ url_for('crm.listar_seguimientos', page=pagination.prev_num, estado=estado, empresa_id=empresa_id) if pagination.has_prev else '#' }}">Anterior</a>
+            <a class="btn btn-outline-secondary {% if not pagination.has_next %}disabled{% endif %}" href="{{ url_for('crm.listar_seguimientos', page=pagination.next_num, estado=estado, empresa_id=empresa_id) if pagination.has_next else '#' }}">Siguiente</a>
+        </div>
+    </div>
+</nav>
+{% endif %}
+{% else %}
+<div class="alert alert-info border-0 shadow-sm" role="status">Selecciona una empresa para consultar sus seguimientos. No se muestran actividades combinadas.</div>
+{% endif %}
+{% endblock %}

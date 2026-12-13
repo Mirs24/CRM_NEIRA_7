@@ -1,12 +1,18 @@
+from datetime import date, datetime, timedelta, timezone
+
 from email_validator import EmailNotValidError, validate_email
-from flask import (Blueprint, abort, flash, redirect, render_template, request,
-                   url_for)
+from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required  # type: ignore
+from sqlalchemy import func
+from sqlalchemy.orm import selectinload
 
 from ..extensions import db
-from ..models import Auditoria, Cliente, Empresa, Usuario
+from ..models import Auditoria, Cliente, Empresa, SeguimientoCliente, Usuario
 from ..utils.auditoria import registrar_auditoria  # type: ignore
+from ..utils.empresa_selector import buscar_empresas_para_selector
 from ..utils.permissions import role_required  # type: ignore
+from ..utils.permissions import user_has_permission
+from ..utils.seguimientos_acceso import aplicar_acceso_seguimientos
 
 dashboard_bp = Blueprint("dashboard", __name__, url_prefix="/dashboard")
 
@@ -17,20 +23,110 @@ def index():
     """
     Panel principal de bienvenida. Muestra métricas SaaS a Superadmins y métricas de empresa a otros roles.
     """
+    if not user_has_permission(current_user, "dashboard.view"):
+        abort(403)
     if current_user.rol == "superadmin":
         total_empresas = Empresa.query.count()
         total_usuarios = Usuario.query.count()
-        total_clientes = Cliente.query.count()
         return render_template(
             "dashboard/index.html",
             usuario=current_user,
             superadmin=True,
             total_empresas=total_empresas,
             total_usuarios=total_usuarios,
-            total_clientes=total_clientes,
+        )
+    hoy = date.today()
+    puede_ver_seguimientos = user_has_permission(current_user, "followups.view")
+    puede_ver_clientes = user_has_permission(current_user, "clients.view_own")
+    tareas_pendientes = []
+    tareas_vencidas = 0
+    tareas_proximas = 0
+    clientes_sin_seguimiento = []
+    clientes_sin_seguimiento_total = 0
+    if puede_ver_seguimientos:
+        consulta_tareas = SeguimientoCliente.query.join(Cliente).filter(
+            SeguimientoCliente.empresa_id == current_user.empresa_id,
+            Cliente.empresa_id == SeguimientoCliente.empresa_id,
+            SeguimientoCliente.estado == "pendiente",
+            Cliente.deleted_at.is_(None),
+        )
+        consulta_tareas = aplicar_acceso_seguimientos(
+            consulta_tareas, current_user, current_user.empresa_id
+        )
+        tareas_vencidas = consulta_tareas.filter(
+            SeguimientoCliente.fecha_vencimiento < hoy
+        ).count()
+        tareas_proximas = consulta_tareas.filter(
+            SeguimientoCliente.fecha_vencimiento.between(hoy, hoy + timedelta(days=7))
+        ).count()
+        tareas_pendientes = (
+            consulta_tareas.filter(
+                SeguimientoCliente.fecha_vencimiento <= hoy + timedelta(days=7)
+            )
+            .options(
+                selectinload(SeguimientoCliente.cliente),
+                selectinload(SeguimientoCliente.responsable),
+            )
+            .order_by(
+                SeguimientoCliente.fecha_vencimiento.asc(),
+                SeguimientoCliente.id.asc(),
+            )
+            .limit(5)
+            .all()
+        )
+    if puede_ver_seguimientos and puede_ver_clientes:
+        ultimo_seguimiento = (
+            db.session.query(
+                SeguimientoCliente.cliente_id.label("cliente_id"),
+                func.max(SeguimientoCliente.fecha_creacion).label("ultima_fecha"),
+            )
+            .join(Cliente, Cliente.id == SeguimientoCliente.cliente_id)
+            .filter(
+                SeguimientoCliente.empresa_id == current_user.empresa_id,
+                Cliente.empresa_id == SeguimientoCliente.empresa_id,
+            )
+            .group_by(SeguimientoCliente.cliente_id)
+            .subquery()
+        )
+        fecha_actividad = func.coalesce(
+            ultimo_seguimiento.c.ultima_fecha, Cliente.fecha_creacion
+        )
+        consulta_clientes_sin_seguimiento = (
+            db.session.query(
+                Cliente,
+                ultimo_seguimiento.c.ultima_fecha,
+                fecha_actividad.label("fecha_actividad"),
+            )
+            .outerjoin(
+                ultimo_seguimiento,
+                ultimo_seguimiento.c.cliente_id == Cliente.id,
+            )
+            .filter(
+                Cliente.empresa_id == current_user.empresa_id,
+                Cliente.deleted_at.is_(None),
+                Cliente.estado.in_(("activo", "prospecto")),
+                fecha_actividad < datetime.now(timezone.utc) - timedelta(days=7),
+            )
+        )
+        clientes_sin_seguimiento_total = consulta_clientes_sin_seguimiento.count()
+        clientes_sin_seguimiento = (
+            consulta_clientes_sin_seguimiento.order_by(
+                fecha_actividad.asc(), Cliente.id.asc()
+            )
+            .limit(10)
+            .all()
         )
     return render_template(
-        "dashboard/index.html", usuario=current_user, superadmin=False
+        "dashboard/index.html",
+        usuario=current_user,
+        superadmin=False,
+        hoy=hoy,
+        puede_ver_seguimientos=puede_ver_seguimientos,
+        tareas_vencidas=tareas_vencidas,
+        tareas_proximas=tareas_proximas,
+        tareas_pendientes=tareas_pendientes,
+        clientes_sin_seguimiento=clientes_sin_seguimiento,
+        clientes_sin_seguimiento_total=clientes_sin_seguimiento_total,
     )
 
 
@@ -41,22 +137,43 @@ def listar_usuarios():
     Muestra la lista de usuarios con paginación. El Superadmin ve a todos los usuarios del sistema,
     mientras que los administradores/usuarios ven únicamente a los de su propia empresa.
     """
+    if not user_has_permission(current_user, "users.view"):
+        abort(403)
     page = request.args.get("page", 1, type=int)
     per_page = 20
+    q = request.args.get("q", "", type=str).strip()
+    rol = request.args.get("rol", "", type=str).strip().lower()
+    if rol not in {"admin", "usuario", "superadmin"}:
+        rol = ""
+    empresa_id = request.args.get("empresa_id", type=int)
+    empresa_q = request.args.get("empresa_q", "", type=str).strip()
     if current_user.rol == "superadmin":
-        pagination = Usuario.query.order_by(Usuario.fecha_creacion.desc()).paginate(
-            page=page, per_page=per_page, error_out=False
-        )
+        query = Usuario.query.options(selectinload(Usuario.empresa))
+        if empresa_id is not None:
+            if db.session.get(Empresa, empresa_id) is None:
+                abort(404)
+            query = query.filter_by(empresa_id=empresa_id)
+        empresas = buscar_empresas_para_selector(empresa_q, empresa_id)
     else:
-        pagination = (
-            Usuario.query.filter_by(empresa_id=current_user.empresa_id)
-            .order_by(Usuario.fecha_creacion.desc())
-            .paginate(page=page, per_page=per_page, error_out=False)
-        )
+        empresa_id = current_user.empresa_id
+        empresas = []
+        query = Usuario.query.filter_by(empresa_id=empresa_id)
+    if q:
+        query = query.filter(Usuario.email.ilike(f"%{q}%"))
+    if rol:
+        query = query.filter_by(rol=rol)
+    pagination = query.order_by(Usuario.fecha_creacion.desc()).paginate(
+        page=page, per_page=per_page, error_out=False
+    )
     return render_template(
         "dashboard/listar_usuarios.html",
         usuarios=pagination.items,
         pagination=pagination,
+        q=q,
+        rol=rol,
+        empresa_id=empresa_id,
+        empresas=empresas,
+        empresa_q=empresa_q,
     )
 
 
@@ -71,6 +188,15 @@ def crear_usuario():
         email = request.form.get("email", "").strip()
         password = request.form.get("password", "")
         rol = request.form.get("rol") or "usuario"
+        roles_permitidos = {"usuario"}
+        if current_user.rol in {"admin", "superadmin"}:
+            roles_permitidos.add("admin")
+        if current_user.rol == "superadmin":
+            roles_permitidos.add("superadmin")
+        if rol not in roles_permitidos:
+            flash("No tienes permiso para asignar ese rol.", "danger")
+            return redirect(url_for("dashboard.crear_usuario"))
+
         empresa_id = current_user.empresa_id
 
         if current_user.rol == "superadmin":
@@ -117,10 +243,13 @@ def crear_usuario():
             return redirect(url_for("dashboard.crear_usuario"))
 
     empresas = []
+    empresa_q = request.args.get("empresa_q", "", type=str).strip()
     if current_user.rol == "superadmin":
-        empresas = Empresa.query.order_by(Empresa.nombre).all()
+        empresas = buscar_empresas_para_selector(empresa_q)
 
-    return render_template("dashboard/crear_usuario.html", empresas=empresas)
+    return render_template(
+        "dashboard/crear_usuario.html", empresas=empresas, empresa_q=empresa_q
+    )
 
 
 @dashboard_bp.route("/usuarios/editar/<int:id>", methods=["GET", "POST"])
@@ -145,6 +274,19 @@ def editar_usuario(id):
         return redirect(url_for("dashboard.listar_usuarios"))
 
     if request.method == "POST":
+        if current_user.rol != "superadmin" and usuario.rol == "superadmin":
+            abort(404)
+
+        rol_nuevo = request.form.get("rol") or usuario.rol
+        roles_permitidos = {"usuario"}
+        if current_user.rol in {"admin", "superadmin"}:
+            roles_permitidos.add("admin")
+        if current_user.rol == "superadmin":
+            roles_permitidos.add("superadmin")
+        if rol_nuevo not in roles_permitidos:
+            flash("No tienes permiso para asignar ese rol.", "danger")
+            return redirect(url_for("dashboard.editar_usuario", id=id))
+
         email_nuevo = request.form.get("email")
 
         existente = Usuario.query.filter_by(email=email_nuevo).first()
@@ -156,7 +298,7 @@ def editar_usuario(id):
 
         # Evitar auto-degradación de rol (ej: admin propio no puede cambiarse a usuario)
         if usuario.id != current_user.id or current_user.rol == "superadmin":
-            usuario.rol = request.form.get("rol") or usuario.rol
+            usuario.rol = rol_nuevo
 
         if current_user.rol == "superadmin":
             emp_id = request.form.get("empresa_id")
@@ -180,11 +322,15 @@ def editar_usuario(id):
             return redirect(url_for("dashboard.editar_usuario", id=id))
 
     empresas = []
+    empresa_q = request.args.get("empresa_q", "", type=str).strip()
     if current_user.rol == "superadmin":
-        empresas = Empresa.query.order_by(Empresa.nombre).all()
+        empresas = buscar_empresas_para_selector(empresa_q, usuario.empresa_id)
 
     return render_template(
-        "dashboard/editar_usuario.html", usuario=usuario, empresas=empresas
+        "dashboard/editar_usuario.html",
+        usuario=usuario,
+        empresas=empresas,
+        empresa_q=empresa_q,
     )
 
 
@@ -230,6 +376,8 @@ def reportes():
     """
     Genera reportes y métricas visuales. Carga reportes SaaS globales si es Superadmin.
     """
+    if not user_has_permission(current_user, "reports.view"):
+        abort(403)
     if current_user.rol == "superadmin":
         total_empresas = Empresa.query.count()
         free_empresas = Empresa.query.filter_by(plan="free").count()
@@ -293,14 +441,18 @@ def auditoria():
     per_page = 50
 
     if current_user.rol == "superadmin":
-        pagination = Auditoria.query.order_by(Auditoria.timestamp.desc()).paginate(
+        query = Auditoria.query.options(
+            selectinload(Auditoria.empresa), selectinload(Auditoria.usuario)
+        )
+        pagination = query.order_by(Auditoria.timestamp.desc()).paginate(
             page=page, per_page=per_page, error_out=False
         )
     else:
-        pagination = (
-            Auditoria.query.filter_by(empresa_id=current_user.empresa_id)
-            .order_by(Auditoria.timestamp.desc())
-            .paginate(page=page, per_page=per_page, error_out=False)
+        query = Auditoria.query.options(selectinload(Auditoria.usuario)).filter_by(
+            empresa_id=current_user.empresa_id
+        )
+        pagination = query.order_by(Auditoria.timestamp.desc()).paginate(
+            page=page, per_page=per_page, error_out=False
         )
     return render_template(
         "dashboard/auditoria_empresa.html",

@@ -1,10 +1,13 @@
 {% extends "base.html" %}
 {% block title %}Dashboard {% endblock %}
+{% block head_extra %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}?v=20261104">
+{% endblock %}
 
 {% block body %}
-<div class="row mb-5">
+<div class="row mb-4 dashboard-welcome">
     <div class="col-12">
-        <div class="p-5 rounded-4 shadow-sm bg-white border border-light position-relative overflow-hidden">
+        <div class="dashboard-welcome__panel p-4 p-lg-5 rounded-4 position-relative overflow-hidden">
             <div class="row align-items-center">
                 <div class="col-lg-8">
                     <h1 class="font-outfit fw-bold text-dark mb-2">¡Hola, {{ usuario.email.split('@')[0] }}!</h1>
@@ -29,10 +32,16 @@
 
 {% if superadmin %}
     <!-- VISTA EXCLUSIVA SUPERADMIN -->
-    <h3 class="font-outfit fw-bold text-dark mb-4">Métricas Globales</h3>
-    <div class="row mb-5">
-        <div class="col-md-4 mb-4">
-            <div class="card card-hover text-center p-4">
+    <div class="dashboard-section-heading">
+        <div>
+            <span class="dashboard-section-heading__eyebrow">RESUMEN DE LA PLATAFORMA</span>
+            <h2 class="font-outfit fw-bold text-dark mb-0">Métricas globales</h2>
+        </div>
+        <a href="{{ url_for('dashboard.reportes') }}" class="btn btn-outline-primary">Ver reportes <span aria-hidden="true">→</span></a>
+    </div>
+    <div class="row g-3 mb-5 dashboard-global-metrics">
+        <div class="col-md-6 mb-4">
+            <div class="card dashboard-global-metric dashboard-global-metric--companies h-100">
                 <div class="card-body">
                     <div class="fs-1 mb-2">🏢</div>
                     <h5 class="text-muted fw-semibold fs-7 text-uppercase mb-1">Empresas Registradas</h5>
@@ -41,8 +50,8 @@
                 </div>
             </div>
         </div>
-        <div class="col-md-4 mb-4">
-            <div class="card card-hover text-center p-4">
+        <div class="col-md-6 mb-4">
+            <div class="card dashboard-global-metric dashboard-global-metric--users h-100">
                 <div class="card-body">
                     <div class="fs-1 mb-2">👥</div>
                     <h5 class="text-muted fw-semibold fs-7 text-uppercase mb-1">Usuarios Totales</h5>
@@ -51,23 +60,147 @@
                 </div>
             </div>
         </div>
-        <div class="col-md-4 mb-4">
-            <div class="card card-hover text-center p-4">
-                <div class="card-body">
-                    <div class="fs-1 mb-2">🧾</div>
-                    <h5 class="text-muted fw-semibold fs-7 text-uppercase mb-1">Clientes Totales</h5>
-                    <h2 class="display-5 fw-bold text-dark font-outfit">{{ total_clientes }}</h2>
-                    <a href="{{ url_for('crm.listar_clientes') }}" class="btn btn-outline-secondary btn-sm rounded-pill mt-3 px-4 fs-7">Ver Clientes</a>
-                </div>
-            </div>
-        </div>
     </div>
 {% else %}
     <!-- VISTA INQUILINO NORMAL -->
-    <h3 class="font-outfit fw-bold text-dark mb-4">Accesos Rápidos</h3>
-    <div class="row mb-5">
+    {% if puede_ver_seguimientos %}
+    <section class="dashboard-followups mb-5" aria-labelledby="seguimientos-heading">
+        <div class="dashboard-followups__header">
+            <div class="d-flex justify-content-between align-items-start flex-wrap gap-3">
+                <div>
+                    <span class="dashboard-followups__eyebrow">CENTRO DE ACTIVIDAD</span>
+                    <h2 id="seguimientos-heading" class="dashboard-followups__title">Seguimiento de clientes</h2>
+                    <p class="dashboard-followups__subtitle">Organiza tus próximas acciones y mantén cada oportunidad en movimiento.</p>
+                </div>
+                <a href="{{ url_for('crm.listar_seguimientos') }}" class="dashboard-followups__main-action">
+                    Ver todos los seguimientos <span aria-hidden="true">→</span>
+                </a>
+            </div>
+            <div class="dashboard-followups__metrics" aria-label="Resumen de tareas pendientes">
+                <a class="dashboard-followups__metric dashboard-followups__metric--overdue"
+                   href="{{ url_for('crm.listar_seguimientos', estado='pendiente') }}">
+                    <span class="dashboard-followups__metric-icon" aria-hidden="true">!</span>
+                    <span class="dashboard-followups__metric-copy">
+                        <span class="dashboard-followups__metric-label">Tareas vencidas</span>
+                        <strong data-followup-count="overdue">{{ tareas_vencidas }}</strong>
+                    </span>
+                    <span class="dashboard-followups__metric-hint">Requieren atención</span>
+                </a>
+                <a class="dashboard-followups__metric dashboard-followups__metric--upcoming"
+                   href="{{ url_for('crm.listar_seguimientos', estado='pendiente') }}">
+                    <span class="dashboard-followups__metric-icon" aria-hidden="true">7</span>
+                    <span class="dashboard-followups__metric-copy">
+                        <span class="dashboard-followups__metric-label">Próximos 7 días</span>
+                        <strong data-followup-count="upcoming">{{ tareas_proximas }}</strong>
+                    </span>
+                    <span class="dashboard-followups__metric-hint">Planifica con tiempo</span>
+                </a>
+            </div>
+            {% if clientes_sin_seguimiento_total %}
+            <section class="dashboard-followups__stale-clients mt-4" aria-labelledby="stale-clients-heading">
+                <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+                    <div>
+                        <h3 id="stale-clients-heading" class="h6 fw-bold mb-1">Clientes sin seguimiento reciente</h3>
+                        <p class="small mb-0">Clientes activos o prospectos sin actividad en los últimos 7 días: {{ clientes_sin_seguimiento_total }}.</p>
+                    </div>
+                    <span class="badge rounded-pill text-bg-warning">{{ clientes_sin_seguimiento_total }} alertas</span>
+                </div>
+                <div class="dashboard-followups__stale-list">
+                    {% for cliente, ultima_fecha, fecha_actividad in clientes_sin_seguimiento %}
+                    <a class="dashboard-followups__stale-item" href="{{ url_for('crm.seguimientos_cliente', id=cliente.id) }}">
+                        <span>
+                            <strong>{{ cliente.nombre }}</strong>
+                            <small>{{ 'Sin seguimientos registrados' if not ultima_fecha else 'Último seguimiento: ' ~ ultima_fecha.strftime('%d/%m/%Y') }}</small>
+                        </span>
+                        <span aria-hidden="true">→</span>
+                    </a>
+                    {% endfor %}
+                    {% if clientes_sin_seguimiento_total > clientes_sin_seguimiento|length %}
+                    <span class="dashboard-followups__stale-more">Mostrando los primeros {{ clientes_sin_seguimiento|length }} de {{ clientes_sin_seguimiento_total }} clientes con alerta.</span>
+                    {% endif %}
+                </div>
+            </section>
+            {% endif %}
+        </div>
+
+        <div class="dashboard-followups__content">
+            <div class="dashboard-followups__list-heading">
+                <div>
+                    <h3 class="dashboard-followups__list-title">Tareas prioritarias</h3>
+                    <p class="dashboard-followups__list-caption">Lo más urgente de tu empresa, en un solo lugar.</p>
+                </div>
+                {% if tareas_pendientes %}
+                    <label class="dashboard-followups__search">
+                        <span class="visually-hidden">Buscar en tareas prioritarias</span>
+                        <span aria-hidden="true">⌕</span>
+                        <input type="search" id="dashboard-followup-search" placeholder="Buscar tarea o cliente..." autocomplete="off">
+                    </label>
+                {% endif %}
+            </div>
+
+            {% if tareas_pendientes %}
+                <div class="dashboard-followups__filters" role="group" aria-label="Filtrar tareas prioritarias">
+                    <button class="dashboard-followups__filter is-active" type="button" data-followup-filter="all" aria-pressed="true">Todas</button>
+                    <button class="dashboard-followups__filter" type="button" data-followup-filter="overdue" aria-pressed="false">Vencidas <span>{{ tareas_vencidas }}</span></button>
+                    <button class="dashboard-followups__filter" type="button" data-followup-filter="upcoming" aria-pressed="false">Próximas <span>{{ tareas_proximas }}</span></button>
+                    <span class="dashboard-followups__list-count">Mostrando hasta {{ tareas_pendientes|length }} tareas</span>
+                </div>
+                <div class="dashboard-followups__task-list" id="dashboard-followup-list">
+                    {% for tarea in tareas_pendientes %}
+                        {% set vencida = tarea.fecha_vencimiento < hoy %}
+                        <article class="dashboard-followups__task" data-followup-task data-status="{{ 'overdue' if vencida else 'upcoming' }}"
+                                 data-search="{{ (tarea.titulo ~ ' ' ~ tarea.cliente.nombre ~ ' ' ~ (tarea.responsable.email if tarea.responsable else ''))|lower }}">
+                            <span class="dashboard-followups__task-indicator {{ 'is-overdue' if vencida else 'is-upcoming' }}" aria-hidden="true"></span>
+                            <div class="dashboard-followups__task-main">
+                                <a class="dashboard-followups__task-title" href="{{ url_for('crm.seguimientos_cliente', id=tarea.cliente_id) }}">{{ tarea.titulo }}</a>
+                                <div class="dashboard-followups__task-meta">
+                                    <span class="dashboard-followups__client">{{ tarea.cliente.nombre }}</span>
+                                    <span class="dashboard-followups__meta-separator" aria-hidden="true">·</span>
+                                    <span>{{ tarea.responsable.email if tarea.responsable else 'Sin responsable' }}</span>
+                                </div>
+                            </div>
+                            <div class="dashboard-followups__task-date {{ 'is-overdue' if vencida else '' }}">
+                                <span>{{ 'Vencida' if vencida else 'Vence' }}</span>
+                                <strong>{{ tarea.fecha_vencimiento.strftime('%d/%m/%Y') }}</strong>
+                            </div>
+                            <div class="dashboard-followups__task-actions">
+                                <a class="dashboard-followups__open" href="{{ url_for('crm.seguimientos_cliente', id=tarea.cliente_id) }}">Abrir</a>
+                                <form method="post" action="{{ url_for('crm.completar_seguimiento', id=tarea.id) }}">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <button class="dashboard-followups__complete" type="submit" aria-label="Completar tarea: {{ tarea.titulo }}" title="Marcar como completada">
+                                        <span aria-hidden="true">✓</span><span class="dashboard-followups__complete-label">Completar</span>
+                                    </button>
+                                </form>
+                            </div>
+                        </article>
+                    {% endfor %}
+                    <p class="dashboard-followups__no-results" id="dashboard-followup-no-results" hidden>No hay tareas que coincidan con la búsqueda o el filtro.</p>
+                </div>
+            {% else %}
+                <div class="dashboard-followups__empty">
+                    <span class="dashboard-followups__empty-icon" aria-hidden="true">✓</span>
+                    <h3>Todo al día</h3>
+                    <p>No tienes tareas vencidas ni próximas para los siguientes 7 días.</p>
+                    <a href="{{ url_for('crm.listar_seguimientos') }}">Consultar historial de seguimientos <span aria-hidden="true">→</span></a>
+                </div>
+            {% endif %}
+        </div>
+    </section>
+    {% endif %}
+    {% set puede_ver_personal = can_access(current_user, 'users.view') %}
+    {% set puede_ver_clientes = can_access(current_user, 'clients.view_own') %}
+    {% set puede_ver_reportes = can_access(current_user, 'reports.view') %}
+    {% if puede_ver_personal or puede_ver_clientes or puede_ver_reportes %}
+    <div class="dashboard-section-heading">
+        <div>
+            <span class="dashboard-section-heading__eyebrow">TU ESPACIO DE TRABAJO</span>
+            <h2 class="font-outfit fw-bold text-dark mb-0">Accesos rápidos</h2>
+        </div>
+    </div>
+    <div class="row g-3 mb-5 dashboard-quick-links">
+        {% if puede_ver_personal %}
         <div class="col-md-4 mb-4">
-            <div class="card card-hover text-center p-4 h-100">
+            <div class="card dashboard-quick-card h-100">
                 <div class="card-body d-flex flex-column justify-content-between">
                     <div>
                         <div class="fs-1 mb-2">👥</div>
@@ -78,8 +211,10 @@
                 </div>
             </div>
         </div>
+        {% endif %}
+        {% if puede_ver_clientes %}
         <div class="col-md-4 mb-4">
-            <div class="card card-hover text-center p-4 h-100">
+            <div class="card dashboard-quick-card h-100">
                 <div class="card-body d-flex flex-column justify-content-between">
                     <div>
                         <div class="fs-1 mb-2">🧾</div>
@@ -90,8 +225,10 @@
                 </div>
             </div>
         </div>
+        {% endif %}
+        {% if puede_ver_reportes %}
         <div class="col-md-4 mb-4">
-            <div class="card card-hover text-center p-4 h-100">
+            <div class="card dashboard-quick-card h-100">
                 <div class="card-body d-flex flex-column justify-content-between">
                     <div>
                         <div class="fs-1 mb-2">📊</div>
@@ -102,6 +239,11 @@
                 </div>
             </div>
         </div>
+        {% endif %}
     </div>
+    {% endif %}
 {% endif %}
+{% endblock %}
+{% block scripts %}
+<script nonce="{{ csp_nonce() }}" src="{{ url_for('static', filename='js/dashboard.js') }}?v=20261101"></script>
 {% endblock %}

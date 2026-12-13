@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Acceso global a seguimientos{% endblock %}
+
+{% block body %}
+<div class="mb-4">
+    <a class="small text-decoration-none" href="{{ url_for('admin.centro_gestion_global') }}">← Administración global</a>
+    <h1 class="font-outfit fw-bold text-dark m-0 fs-3">Acceso global a seguimientos</h1>
+    <p class="text-muted fs-7 mb-0">Define la política predeterminada. Cada empresa puede heredarla o establecer una propia.</p>
+</div>
+
+<section class="bg-white rounded shadow-sm p-4">
+    <form method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="mb-3">
+            <label for="politica" class="form-label fw-semibold">Política predeterminada</label>
+            <select id="politica" name="politica_acceso_seguimientos" class="form-select" required>
+                {% for valor, etiqueta in politicas.items() %}
+                    <option value="{{ valor }}" {% if politica_actual == valor %}selected{% endif %}>{{ etiqueta }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <ul class="small text-muted mb-4">
+            <li>Creador y responsable: solo ellos acceden.</li>
+            <li>Administradores, creador y responsable: los admins ven el tenant completo.</li>
+            <li>Toda la empresa: cualquier usuario del tenant puede gestionar seguimientos.</li>
+            <li>Usuarios seleccionados: creador, responsable y usuarios compartidos.</li>
+        </ul>
+        <button class="btn btn-primary" type="submit">Guardar política global</button>
+    </form>
+</section>
+{% endblock %}

@@ -11,6 +11,17 @@
                     <a href="{{ url_for('dashboard.listar_usuarios') }}" class="btn btn-outline-secondary btn-sm py-1.5 px-3 rounded-pill fs-7 text-decoration-none">Volver</a>
                 </div>
 
+                {% if current_user.rol == 'superadmin' %}
+                    <form method="get" action="{{ url_for('dashboard.crear_usuario') }}" class="mb-3">
+                        <label class="form-label fw-semibold fs-7 text-muted" for="empresa-q">Buscar empresa</label>
+                        <div class="input-group">
+                            <input id="empresa-q" class="form-control" type="search" name="empresa_q" value="{{ empresa_q }}" placeholder="Nombre de la empresa">
+                            <button class="btn btn-outline-primary" type="submit">Buscar</button>
+                        </div>
+                        <small class="text-muted">Se muestran hasta 50 resultados.</small>
+                    </form>
+                {% endif %}
+
                 <form method="POST">
                     <!-- Token CSRF requerido por Flask-WTF -->
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -41,7 +52,9 @@
                         <label class="form-label fw-semibold fs-7 text-muted">Rol en la Empresa</label>
                         <select class="form-select" name="rol">
                             <option value="usuario" selected>Usuario</option>
-                            <option value="admin">Administrador</option>
+                            {% if current_user.rol in ['admin', 'superadmin'] %}
+                                <option value="admin">Administrador</option>
+                            {% endif %}
                             {% if current_user.rol == 'superadmin' %}
                                 <option value="superadmin">Superadmin Global</option>
                             {% endif %}

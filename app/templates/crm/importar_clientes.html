@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+{% block title %}Importar clientes{% endblock %}
+
+{% block body %}
+<main class="container py-3">
+    <header class="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-4">
+        <div>
+            <a href="{{ url_for('crm.listar_clientes') }}" class="small text-muted text-decoration-none">← Clientes</a>
+            <span class="d-block text-primary fw-bold small mt-2">CARGA MASIVA</span>
+            <h1 class="font-outfit fw-bold text-dark m-0">Importar clientes desde CSV</h1>
+            <p class="text-muted mb-0 mt-2">Revisa los datos antes de importarlos. Los registros existentes se actualizarán sin borrar campos con celdas vacías.</p>
+        </div>
+        <a href="{{ url_for('crm.plantilla_importacion_clientes') }}" class="btn btn-outline-secondary">
+            Descargar plantilla CSV
+        </a>
+    </header>
+
+    {% if error %}
+    <div class="alert alert-warning" role="alert">{{ error }}</div>
+    {% endif %}
+
+    <section class="card border-0 shadow-sm mb-4">
+        <div class="card-body p-4">
+            <div class="d-flex align-items-start gap-3 mb-4">
+                <span class="badge rounded-pill text-bg-primary">1</span>
+                <div>
+                    <h2 class="h5 fw-bold mb-1">Selecciona el archivo</h2>
+                    <p class="text-muted small mb-0">CSV UTF-8 separado por coma o punto y coma. Máximo {{ max_bytes // (1024 * 1024) }} MB y {{ max_filas }} filas.</p>
+                </div>
+            </div>
+
+            <form method="get" action="{{ url_for('crm.importar_clientes') }}" class="mb-3">
+                {% if current_user.rol == 'superadmin' %}
+                    <label class="form-label fw-semibold" for="empresa-q">Buscar empresa destino</label>
+                    <div class="input-group">
+                        <input id="empresa-q" class="form-control" type="search" name="empresa_q"
+                               value="{{ empresa_q }}" placeholder="Nombre de la empresa">
+                        <button class="btn btn-outline-primary" type="submit">Buscar</button>
+                    </div>
+                {% endif %}
+            </form>
+
+            <form method="post" enctype="multipart/form-data" action="{{ url_for('crm.importar_clientes') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="modo" value="previsualizar">
+                {% if current_user.rol == 'superadmin' %}
+                <div class="mb-3">
+                    <label class="form-label fw-semibold" for="empresa-id">Empresa destino</label>
+                    <select class="form-select" id="empresa-id" name="empresa_id" required>
+                        <option value="">Selecciona una empresa...</option>
+                        {% for item in empresas %}
+                        <option value="{{ item.id }}" {% if empresa and item.id == empresa.id %}selected{% endif %}>
+                            {{ item.nombre }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                {% else %}
+                <input type="hidden" name="empresa_id" value="{{ current_user.empresa_id }}">
+                <div class="alert alert-light border mb-3">
+                    Empresa destino: <strong>{{ empresa.nombre if empresa else current_user.empresa.nombre }}</strong>
+                </div>
+                {% endif %}
+                <label class="form-label fw-semibold" for="archivo-csv">Archivo CSV</label>
+                <input class="form-control" type="file" id="archivo-csv" name="archivo_csv"
+                       accept=".csv,text/csv" required>
+                <div class="form-text mb-3">Columnas: <code>nombre,email,telefono,estado</code>. Solo el nombre es obligatorio; los estados permitidos son prospecto, activo e inactivo.</div>
+                <button class="btn btn-primary" type="submit">Previsualizar importación</button>
+            </form>
+        </div>
+    </section>
+
+    {% if preview %}
+    <section class="card border-0 shadow-sm">
+        <div class="card-body p-4">
+            <div class="d-flex align-items-start gap-3 mb-3">
+                <span class="badge rounded-pill text-bg-success">2</span>
+                <div>
+                    <h2 class="h5 fw-bold mb-1">Vista previa · {{ empresa.nombre }}</h2>
+                    <p class="text-muted small mb-0">Las filas con errores se omitirán. Los registros existentes se identificarán por correo o teléfono.</p>
+                </div>
+            </div>
+            <div class="row g-3 mb-4">
+                <div class="col-6 col-lg-3"><div class="p-3 rounded bg-light"><strong class="d-block fs-4">{{ preview.elementos|length + errores_csv|length }}</strong><span class="small text-muted">Filas revisadas</span></div></div>
+                <div class="col-6 col-lg-3"><div class="p-3 rounded bg-light"><strong class="d-block fs-4 text-success">{{ preview.crear }}</strong><span class="small text-muted">Clientes nuevos</span></div></div>
+                <div class="col-6 col-lg-3"><div class="p-3 rounded bg-light"><strong class="d-block fs-4 text-primary">{{ preview.actualizar }}</strong><span class="small text-muted">Se actualizarán</span></div></div>
+                <div class="col-6 col-lg-3"><div class="p-3 rounded bg-light"><strong class="d-block fs-4 text-danger">{{ preview.errores + errores_csv|length }}</strong><span class="small text-muted">Filas con errores</span></div></div>
+            </div>
+
+            {% if errores_csv %}
+            <div class="alert alert-warning">
+                <strong>Filas omitidas por errores de formato:</strong>
+                <ul class="mb-0 mt-2">
+                    {% for item in errores_csv[:30] %}
+                    <li>Fila {{ item.fila }}: {{ item.error }}</li>
+                    {% endfor %}
+                </ul>
+                {% if errores_csv|length > 30 %}<small>Se muestran los primeros 30 errores.</small>{% endif %}
+            </div>
+            {% endif %}
+
+            <div class="table-responsive mb-4">
+                <table class="table table-hover align-middle">
+                    <thead><tr><th>Fila</th><th>Nombre</th><th>Correo</th><th>Teléfono</th><th>Resultado</th></tr></thead>
+                    <tbody>
+                    {% for item in preview.elementos[:100] %}
+                    <tr>
+                        <td>{{ item.fila }}</td>
+                        <td>{{ item.nombre }}</td>
+                        <td>{{ item.email or '—' }}</td>
+                        <td>{{ item.telefono or '—' }}</td>
+                        <td>
+                            {% if item.accion == 'crear' %}
+                            <span class="badge text-bg-success">Nuevo</span>
+                            {% elif item.accion in ['actualizar', 'actualizar en archivo'] %}
+                            <span class="badge text-bg-primary">Actualizar</span>
+                            {% else %}
+                            <span class="badge text-bg-danger">{{ item.error }}</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+                {% if preview.elementos|length > 100 %}
+                <p class="small text-muted">Vista limitada a 100 filas. Se procesarán todas las filas válidas.</p>
+                {% endif %}
+            </div>
+
+            {% if token and not error and (preview.crear + preview.actualizar) > 0 %}
+            <form method="post" action="{{ url_for('crm.importar_clientes') }}"
+                  onsubmit="return confirm('¿Confirmas importar los clientes válidos y actualizar los duplicados?');">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="modo" value="confirmar">
+                <input type="hidden" name="token" value="{{ token }}">
+                <input type="hidden" name="empresa_id" value="{{ empresa.id }}">
+                <button class="btn btn-success" type="submit">Confirmar importación</button>
+            </form>
+            {% elif preview.crear + preview.actualizar == 0 %}
+            <p class="text-muted mb-0">No hay filas válidas para importar.</p>
+            {% endif %}
+        </div>
+    </section>
+    {% endif %}
+</main>
+{% endblock %}

@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block title %}Permisos por sección{% endblock %}
+
+{% block body %}
+<div class="mb-4">
+    <a class="small text-decoration-none" href="{{ url_for('billing.centro_gestion_empresa') }}">← Administración de empresa</a>
+    <h1 class="font-outfit fw-bold text-dark m-0 fs-3">Permisos por sección</h1>
+    <p class="text-muted fs-7 mb-0">{{ empresa.nombre }} · Los permisos de usuario pueden heredar, permitir o denegar capacidades.</p>
+</div>
+
+<section class="mb-5">
+    <h2 class="h5 fw-bold">Acceso base del rol Usuario</h2>
+    <p class="small text-muted">Este override aplica a usuarios de la empresa. Los permisos individuales prevalecen.</p>
+    <form method="post" class="bg-white rounded shadow-sm p-3">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="modo" value="rol_usuario">
+        <div class="table-responsive">
+            <table class="table align-middle">
+                <thead><tr><th>Sección</th><th class="text-center">Ver</th><th class="text-center">Gestionar</th></tr></thead>
+                <tbody>
+                    {% for seccion, etiqueta in secciones.items() %}
+                        <tr>
+                            <th scope="row">{{ etiqueta }}</th>
+                            <td class="text-center"><input class="form-check-input" type="checkbox" name="ver_{{ seccion }}" {% if capacidades_rol[seccion].view %}checked{% endif %} aria-label="Ver {{ etiqueta }}"></td>
+                            <td class="text-center"><input class="form-check-input" type="checkbox" name="gestionar_{{ seccion }}" {% if capacidades_rol[seccion].manage %}checked{% endif %} aria-label="Gestionar {{ etiqueta }}"></td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <button class="btn btn-primary" type="submit">Guardar permisos del rol</button>
+            <button class="btn btn-outline-secondary" type="submit" name="heredar" value="1">Heredar política global</button>
+        </div>
+    </form>
+</section>
+
+<section>
+    <h2 class="h5 fw-bold">Excepción individual</h2>
+    <form method="get" class="row g-2 align-items-end mb-3">
+        <div class="col-md-5">
+            <label class="form-label" for="usuario-id">Usuario de esta empresa</label>
+            <select id="usuario-id" name="usuario_id" class="form-select">
+                <option value="">Selecciona un usuario</option>
+                {% for usuario in usuarios %}
+                    <option value="{{ usuario.id }}" {% if usuario_seleccionado and usuario.id == usuario_seleccionado.id %}selected{% endif %}>{{ usuario.email }} · {{ usuario.rol }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-4">
+            <label class="form-label" for="usuario-q">Buscar por correo</label>
+            <input id="usuario-q" class="form-control" type="search" name="q" value="{{ usuarios_q }}">
+        </div>
+        <div class="col-md-3"><button class="btn btn-outline-primary w-100" type="submit">Buscar / abrir</button></div>
+        <small class="text-muted">Se muestran hasta 50 resultados; busca para localizar otros miembros.</small>
+    </form>
+
+    {% if usuario_seleccionado %}
+        <form method="post" class="bg-white rounded shadow-sm p-3">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="modo" value="usuario">
+            <input type="hidden" name="usuario_id" value="{{ usuario_seleccionado.id }}">
+            <p class="fw-semibold">{{ usuario_seleccionado.email }}</p>
+            <div class="table-responsive">
+                <table class="table align-middle">
+                    <thead><tr><th>Sección</th><th>Ver</th><th>Gestionar</th></tr></thead>
+                    <tbody>
+                        {% for seccion, etiqueta in secciones.items() %}
+                            {% set override = overrides_usuario.get(seccion) %}
+                            <tr>
+                                <th scope="row">{{ etiqueta }}</th>
+                                <td>
+                                    <select class="form-select" name="ver_{{ seccion }}">
+                                        <option value="heredar" {% if not override or override.puede_ver is none %}selected{% endif %}>Heredar</option>
+                                        <option value="permitir" {% if override and override.puede_ver == true %}selected{% endif %}>Permitir</option>
+                                        <option value="denegar" {% if override and override.puede_ver == false %}selected{% endif %}>Denegar</option>
+                                    </select>
+                                </td>
+                                <td>
+                                    <select class="form-select" name="gestionar_{{ seccion }}">
+                                        <option value="heredar" {% if not override or override.puede_gestionar is none %}selected{% endif %}>Heredar</option>
+                                        <option value="permitir" {% if override and override.puede_gestionar == true %}selected{% endif %}>Permitir</option>
+                                        <option value="denegar" {% if override and override.puede_gestionar == false %}selected{% endif %}>Denegar</option>
+                                    </select>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <button class="btn btn-primary" type="submit">Guardar excepción</button>
+                <button class="btn btn-outline-secondary" type="submit" name="heredar" value="1">Quitar excepciones</button>
+            </div>
+        </form>
+    {% endif %}
+</section>
+{% endblock %}

@@ -1,7 +1,9 @@
 import logging
 import os
 
-from flask import Flask, render_template
+from flask import Flask, render_template, url_for
+from sqlalchemy import inspect, text
+from sqlalchemy.exc import SQLAlchemyError
 
 from .admin.routes import admin_bp
 from .api.routes import api_bp
@@ -10,6 +12,7 @@ from .billing.routes import billing_bp
 from .crm.routes import crm_bp
 from .dashboard.routes import dashboard_bp
 from .extensions import csrf, db, limiter, login_manager, migrate
+from .utils.permissions import user_has_permission
 
 
 def _ensure_superadmin(app):
@@ -17,6 +20,8 @@ def _ensure_superadmin(app):
     with app.app_context():
         if app.config.get("ENVIRONMENT") == "development":
             db.create_all()
+            _ensure_development_company_policy_column(db.engine)
+            _ensure_development_background_columns(db.engine)
 
         from .models import Usuario
 
@@ -53,6 +58,69 @@ def _ensure_superadmin(app):
         db.session.commit()
 
 
+def _validate_runtime_dependencies(environment, redis_url):
+    if environment == "production" and not redis_url:
+        raise ValueError(
+            "REDIS_URL es obligatorio en producción para compartir los límites "
+            "entre workers."
+        )
+
+
+def _ensure_development_company_policy_column(engine):
+    inspector = inspect(engine)
+    if not inspector.has_table("empresas"):
+        return
+    columns = {column["name"] for column in inspector.get_columns("empresas")}
+    if "politica_acceso_seguimientos" in columns:
+        return
+
+    try:
+        with engine.begin() as connection:
+            connection.execute(
+                text(
+                    "ALTER TABLE empresas "
+                    "ADD COLUMN politica_acceso_seguimientos VARCHAR(40)"
+                )
+            )
+    except SQLAlchemyError:
+        refreshed_columns = {
+            column["name"] for column in inspect(engine).get_columns("empresas")
+        }
+        if "politica_acceso_seguimientos" not in refreshed_columns:
+            raise
+
+
+def _ensure_development_background_columns(engine):
+    inspector = inspect(engine)
+    if not inspector.has_table("configuracion_sistema"):
+        return
+    columns = {
+        column["name"] for column in inspector.get_columns("configuracion_sistema")
+    }
+    missing_columns = {
+        "fondo_archivo": "VARCHAR(80)",
+        "fondo_tipo": "VARCHAR(10)",
+    }
+    for column, column_type in missing_columns.items():
+        if column in columns:
+            continue
+        try:
+            with engine.begin() as connection:
+                connection.execute(
+                    text(
+                        f"ALTER TABLE configuracion_sistema "
+                        f"ADD COLUMN {column} {column_type}"
+                    )
+                )
+        except SQLAlchemyError:
+            refreshed_columns = {
+                item["name"]
+                for item in inspect(engine).get_columns("configuracion_sistema")
+            }
+            if column not in refreshed_columns:
+                raise
+
+
 def create_app():
     app = Flask(__name__)
 
@@ -65,6 +133,16 @@ def create_app():
     from config import get_config
 
     app.config.from_object(get_config())
+    app.config.setdefault(
+        "SYSTEM_BACKGROUND_UPLOAD_DIR",
+        os.environ.get(
+            "SYSTEM_BACKGROUND_UPLOAD_DIR",
+            os.path.join(app.instance_path, "uploads", "system-background"),
+        ),
+    )
+    _validate_runtime_dependencies(
+        app.config.get("ENVIRONMENT"), os.environ.get("REDIS_URL")
+    )
 
     # ── Logging estructurado ──────────────────────────────────────────────
     _configure_logging(app)
@@ -84,6 +162,7 @@ def create_app():
     Talisman(
         app,
         force_https=app.config.get("TALISMAN_FORCE_HTTPS", False),
+        strict_transport_security=app.config.get("TALISMAN_STRICT_TRANSPORT_SECURITY", False),
         content_security_policy=app.config.get("TALISMAN_CONTENT_SECURITY_POLICY"),
         content_security_policy_nonce_in=["script-src"],
     )
@@ -98,6 +177,51 @@ def create_app():
     app.register_blueprint(api_bp)
     app.register_blueprint(admin_bp)
     app.register_blueprint(billing_bp)
+
+    @app.context_processor
+    def inject_permissions():
+        from flask_login import current_user
+
+        from .models import AvisoSistema, ConfiguracionSistema
+        from .utils.avisos import avisos_locales_habilitados
+
+        configuracion = db.session.get(ConfiguracionSistema, 1)
+        avisos_sistema = []
+        puede_publicar_aviso_empresa = False
+        if current_user.is_authenticated:
+            aviso_global = AvisoSistema.query.filter_by(
+                audiencia="global", empresa_id=None, activo=True
+            ).order_by(AvisoSistema.fecha_creacion.desc()).first()
+            if aviso_global:
+                avisos_sistema.append(aviso_global)
+            puede_publicar_aviso_empresa = avisos_locales_habilitados(
+                current_user.empresa_id
+            )
+            if current_user.empresa_id and puede_publicar_aviso_empresa:
+                aviso_empresa = AvisoSistema.query.filter_by(
+                    audiencia="empresa",
+                    empresa_id=current_user.empresa_id,
+                    activo=True,
+                ).order_by(AvisoSistema.fecha_creacion.desc()).first()
+                if aviso_empresa:
+                    avisos_sistema.append(aviso_empresa)
+        return {
+            "can_access": user_has_permission,
+            "has_permission": user_has_permission,
+            "avisos_sistema": avisos_sistema,
+            "can_manage_company_announcements": bool(
+                current_user.is_authenticated
+                and current_user.rol == "admin"
+                and puede_publicar_aviso_empresa
+                and user_has_permission(current_user, "activity.manage")
+            ),
+            "system_background_type": configuracion.fondo_tipo if configuracion else None,
+            "system_background_url": (
+                url_for("admin.servir_fondo_sistema", filename=configuracion.fondo_archivo)
+                if configuracion and configuracion.fondo_archivo
+                else None
+            ),
+        }
 
     # ── Ruta raíz: redirige según estado de autenticación ─────────────────
     @app.route("/")
@@ -155,6 +279,10 @@ def create_app():
     def ping():
         return "ok"
 
+        with app.app_context():
+            if app.config.get("ENVIRONMENT") == "development":
+                db.create_all()
+                _ensure_development_company_policy_column(db.engine)
     return app
 
 

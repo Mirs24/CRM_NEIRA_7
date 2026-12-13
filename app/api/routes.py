@@ -17,18 +17,21 @@ api_bp = Blueprint("api", __name__, url_prefix="/api/v1")
 @token_required
 def get_clientes():
     """
-    Obtiene todos los clientes pertenecientes al tenant autenticado.
-    Si es Superadmin, obtiene todos los clientes del sistema.
+    Obtiene una página de clientes pertenecientes al tenant autenticado.
+    Si es Superadmin, consulta todos los clientes del sistema.
     """
-    if g.api_user.rol == "superadmin":
-        clientes = Cliente.query.filter_by(deleted_at=None).all()
-    else:
-        clientes = Cliente.query.filter_by(
-            empresa_id=g.api_empresa.id, deleted_at=None
-        ).all()
+    page = max(request.args.get("page", 1, type=int), 1)
+    per_page = min(max(request.args.get("per_page", 50, type=int), 1), 100)
+    query = Cliente.query.filter_by(deleted_at=None)
+    if g.api_user.rol != "superadmin":
+        query = query.filter_by(empresa_id=g.api_empresa.id)
+    pagination = (
+        query.order_by(Cliente.id.asc())
+        .paginate(page=page, per_page=per_page, error_out=False)
+    )
 
     res = []
-    for c in clientes:
+    for c in pagination.items:
         res.append(
             {
                 "id": c.id,
@@ -38,7 +41,20 @@ def get_clientes():
                 "estado": c.estado,
             }
         )
-    return jsonify({"status": "success", "data": res})
+    return jsonify(
+        {
+            "status": "success",
+            "data": res,
+            "pagination": {
+                "page": pagination.page,
+                "per_page": pagination.per_page,
+                "total": pagination.total,
+                "pages": pagination.pages,
+                "has_next": pagination.has_next,
+                "has_prev": pagination.has_prev,
+            },
+        }
+    )
 
 
 @api_bp.route("/clientes", methods=["POST"])

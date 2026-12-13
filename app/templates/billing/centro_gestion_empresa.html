@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% block title %}Administración de empresa{% endblock %}
+{% block head_extra %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin-center.css') }}">
+{% endblock %}
+
+{% block body %}
+<main class="admin-center">
+    <header class="admin-center__hero">
+        <div>
+            <span class="admin-center__eyebrow">CENTRO DE CONTROL · EMPRESA</span>
+            <h1>Administración de empresa</h1>
+            <p>Gestiona {{ empresa.nombre }} y organiza en un solo lugar las opciones disponibles para tu equipo.</p>
+        </div>
+        <div class="admin-center__hero-mark" aria-hidden="true">🏢</div>
+    </header>
+
+    <section class="admin-center__toolbar" aria-label="Buscar acciones de empresa">
+        <label class="admin-center__search">
+            <span aria-hidden="true">⌕</span>
+            <input id="company-action-search" type="search" placeholder="Buscar una acción..."
+                   aria-label="Buscar una acción de empresa" autocomplete="off">
+        </label>
+        <div class="admin-center__filters" role="group" aria-label="Filtrar acciones">
+            <button type="button" class="is-active" data-company-filter="all" aria-pressed="true">Todas</button>
+            {% for seccion in secciones %}
+            <button type="button" data-company-filter="{{ seccion.categoria }}" aria-pressed="false">{{ seccion.titulo }}</button>
+            {% endfor %}
+        </div>
+    </section>
+
+    <div id="company-action-groups">
+        {% for seccion in secciones %}
+        <section class="admin-center__group" data-company-group>
+            <div class="admin-center__group-heading">
+                <div>
+                    <h2>{{ seccion.titulo }}</h2>
+                    <p>{{ seccion.descripcion }}</p>
+                </div>
+                <span>{{ '%02d'|format(loop.index) }}</span>
+            </div>
+            <div class="admin-center__grid">
+                {% for accion in seccion.acciones %}
+                <article class="admin-center__card" data-company-card
+                         data-category="{{ accion.categoria }}"
+                         data-search="{{ (accion.titulo ~ ' ' ~ accion.descripcion ~ ' ' ~ seccion.titulo)|lower }}">
+                    <div class="admin-center__card-icon" aria-hidden="true">{{ accion.icono }}</div>
+                    <h3>{{ accion.titulo }}</h3>
+                    <p>{{ accion.descripcion }}</p>
+                    <a href="{{ accion.url }}" class="admin-center__card-link">
+                        {{ accion.accion }} <span aria-hidden="true">→</span>
+                    </a>
+                </article>
+                {% endfor %}
+            </div>
+        </section>
+        {% endfor %}
+    </div>
+    <p class="admin-center__empty" id="company-action-empty" hidden>No hay acciones que coincidan. Prueba otra búsqueda o categoría.</p>
+</main>
+{% endblock %}
+
+{% block scripts %}
+<script nonce="{{ csp_nonce() }}">
+(() => {
+    const search = document.getElementById('company-action-search');
+    const filterButtons = document.querySelectorAll('[data-company-filter]');
+    const cards = document.querySelectorAll('[data-company-card]');
+    const groups = document.querySelectorAll('[data-company-group]');
+    const empty = document.getElementById('company-action-empty');
+    let activeFilter = 'all';
+
+    const updateCards = () => {
+        const query = search.value.trim().toLocaleLowerCase();
+        let visibleCount = 0;
+        cards.forEach((card) => {
+            const matchesFilter = activeFilter === 'all' || card.dataset.category === activeFilter;
+            const matchesSearch = card.dataset.search.includes(query);
+            const visible = matchesFilter && matchesSearch;
+            card.hidden = !visible;
+            if (visible) visibleCount += 1;
+        });
+        groups.forEach((group) => {
+            group.hidden = !group.querySelector('[data-company-card]:not([hidden])');
+        });
+        empty.hidden = visibleCount > 0;
+    };
+
+    search.addEventListener('input', updateCards);
+    filterButtons.forEach((button) => {
+        button.addEventListener('click', () => {
+            activeFilter = button.dataset.companyFilter;
+            filterButtons.forEach((item) => {
+                const active = item === button;
+                item.classList.toggle('is-active', active);
+                item.setAttribute('aria-pressed', String(active));
+            });
+            updateCards();
+        });
+    });
+})();
+</script>
+{% endblock %}

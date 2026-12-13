@@ -51,7 +51,7 @@ services:
       FLASK_ENV: development
       SECRET_KEY: ${SECRET_KEY}
       DATABASE_URL: ${DATABASE_URL}
-      REDIS_URL: ${REDIS_URL}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
       FORCE_HTTPS: "False"
       PORT: "5010"
     ports:

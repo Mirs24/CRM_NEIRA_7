@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+{% block title %}Seguimiento · {{ cliente.nombre }}{% endblock %}
+
+{% block body %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
+    <div>
+        <a href="{{ url_for('crm.listar_clientes') }}" class="small text-muted text-decoration-none">Clientes</a>
+        <h1 class="font-outfit fw-bold text-dark m-0 fs-3">{{ cliente.nombre }}</h1>
+        <p class="text-muted fs-7 mb-0">Historial y próximas acciones del cliente.</p>
+        {% if cliente.telefono %}
+            <p class="text-muted fs-7 mb-0">📞 {{ cliente.telefono }}</p>
+        {% endif %}
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+        {% if telefono_llamada %}
+            <a href="tel:{{ telefono_llamada }}" class="btn btn-success">📞 Llamar</a>
+        {% endif %}
+        <a href="{{ url_for('crm.listar_seguimientos') }}" class="btn btn-outline-primary">Todos los seguimientos</a>
+        <a href="{{ url_for('crm.editar_cliente', id=cliente.id) }}" class="btn btn-outline-secondary">Editar cliente</a>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-5">
+        <section class="bg-white rounded shadow-sm p-4">
+            {% if can_access(current_user, 'followups.manage') %}
+                <h2 class="h5 fw-bold mb-3">Registrar actividad</h2>
+                {% if puede_asignar %}
+                    <form method="get" class="mb-3">
+                        <label class="form-label fs-7" for="usuario-q">Buscar usuario para asignar o compartir</label>
+                        <div class="input-group">
+                            <input id="usuario-q" class="form-control" type="search" name="usuario_q" value="{{ usuarios_q }}" placeholder="Correo de usuario">
+                            <button class="btn btn-outline-secondary" type="submit">Buscar</button>
+                        </div>
+                        <small class="text-muted">Se muestran hasta 50 usuarios de esta empresa.</small>
+                    </form>
+                {% endif %}
+                <form method="post">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                {% if puede_asignar and usuarios_q %}<input type="hidden" name="usuario_q" value="{{ usuarios_q }}">{% endif %}
+                {% if puede_asignar %}
+                    <div class="mb-3">
+                        <label class="form-label" for="responsable-id">Responsable</label>
+                        <select id="responsable-id" name="responsable_id" class="form-select">
+                            {% if current_user.empresa_id == cliente.empresa_id %}
+                                <option value="">Asignación automática según la estrategia de la empresa</option>
+                            {% else %}
+                                <option value="">Asignación automática según la estrategia de la empresa</option>
+                            {% endif %}
+                            {% for usuario in usuarios %}
+                                <option value="{{ usuario.id }}">{{ usuario.email }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                {% endif %}
+                {% if puede_asignar and politica_acceso == 'usuarios_seleccionados' %}
+                    <div class="mb-3">
+                        <label class="form-label" for="usuarios-compartidos">Compartir con</label>
+                        <select id="usuarios-compartidos" name="usuarios_compartidos" class="form-select" multiple size="4">
+                            {% for usuario in usuarios %}
+                                <option value="{{ usuario.id }}">{{ usuario.email }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                {% endif %}
+                <div class="mb-3">
+                    <label class="form-label" for="tipo">Tipo</label>
+                    <select id="tipo" name="tipo" class="form-select" required>
+                        <option value="tarea">Tarea de seguimiento</option>
+                        <option value="llamada">Llamada</option>
+                        <option value="reunion">Reunión</option>
+                        <option value="correo">Correo</option>
+                        <option value="nota">Nota</option>
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="titulo">Título</label>
+                    <input id="titulo" name="titulo" class="form-control" maxlength="200" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="descripcion">Detalles</label>
+                    <textarea id="descripcion" name="descripcion" class="form-control" rows="4" maxlength="4000"></textarea>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="fecha-vencimiento">Fecha de vencimiento</label>
+                    <input id="fecha-vencimiento" name="fecha_vencimiento" type="date" class="form-control">
+                    <div class="form-text">Obligatoria para tareas; las demás actividades se registran como realizadas.</div>
+                </div>
+                <button type="submit" class="btn btn-primary w-100">Guardar seguimiento</button>
+                </form>
+            {% else %}
+                <p class="text-muted mb-0">No tienes permiso para registrar seguimientos.</p>
+            {% endif %}
+        </section>
+    </div>
+
+    <div class="col-lg-7">
+        <section aria-label="Historial de seguimiento">
+            <h2 class="h5 fw-bold mb-3">Historial <span class="text-muted fw-normal">({{ pagination.total }})</span></h2>
+            <div class="d-grid gap-3">
+                {% for item in pagination.items %}
+                    <article class="bg-white rounded shadow-sm p-3">
+                        <div class="d-flex justify-content-between align-items-start gap-3">
+                            <div>
+                                <span class="badge {% if item.tipo == 'tarea' %}bg-primary{% else %}bg-light text-dark border{% endif %}">{{ item.tipo|capitalize }}</span>
+                                <h3 class="h6 fw-bold mt-2 mb-1">{{ item.titulo }}</h3>
+                            </div>
+                            {% if item.estado == 'pendiente' %}
+                                <span class="badge {% if item.fecha_vencimiento and item.fecha_vencimiento < hoy %}bg-danger{% else %}bg-warning text-dark{% endif %}">
+                                    {% if item.fecha_vencimiento and item.fecha_vencimiento < hoy %}Vencida{% else %}Pendiente{% endif %}
+                                </span>
+                            {% else %}
+                                <span class="badge bg-success">Completada</span>
+                            {% endif %}
+                        </div>
+                        {% if item.descripcion %}<p class="text-muted mb-2">{{ item.descripcion }}</p>{% endif %}
+                        <div class="small text-muted d-flex flex-wrap gap-3">
+                            <span>Creada {{ item.fecha_creacion.strftime('%d/%m/%Y %H:%M') if item.fecha_creacion else '-' }}</span>
+                            {% if item.fecha_vencimiento %}<span>Vence {{ item.fecha_vencimiento.strftime('%d/%m/%Y') }}</span>{% endif %}
+                            <span>Responsable: {{ item.responsable.email if item.responsable else 'Sin responsable' }}</span>
+                        </div>
+                        {% if item.tipo == 'tarea' and item.estado == 'pendiente' %}
+                            <form method="post" action="{{ url_for('crm.completar_seguimiento', id=item.id) }}" class="mt-3">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-sm btn-outline-success">Marcar como completada</button>
+                            </form>
+                        {% endif %}
+                    </article>
+                {% else %}
+                    <div class="bg-white rounded shadow-sm p-4 text-center text-muted">Todavía no hay actividad para este cliente.</div>
+                {% endfor %}
+            </div>
+            {% if pagination.pages > 1 %}
+                <nav class="mt-3 d-flex justify-content-between" aria-label="Paginación del historial">
+                    <a class="btn btn-sm btn-outline-secondary {% if not pagination.has_prev %}disabled{% endif %}" href="{{ url_for('crm.seguimientos_cliente', id=cliente.id, page=pagination.prev_num) if pagination.has_prev else '#' }}">Anterior</a>
+                    <span class="small text-muted align-self-center">{{ pagination.page }} / {{ pagination.pages }}</span>
+                    <a class="btn btn-sm btn-outline-secondary {% if not pagination.has_next %}disabled{% endif %}" href="{{ url_for('crm.seguimientos_cliente', id=cliente.id, page=pagination.next_num) if pagination.has_next else '#' }}">Siguiente</a>
+                </nav>
+            {% endif %}
+        </section>
+    </div>
+</div>
+{% endblock %}

@@ -4,8 +4,14 @@
 {% block body %}
 <div class="d-flex justify-content-between align-items-center mb-4">
     <div>
-        <h2 class="font-outfit fw-bold text-dark m-0">Personal de la Empresa</h2>
-        <p class="text-muted fs-7 mb-0">Gestiona las cuentas de acceso de tu equipo.</p>
+        <h2 class="font-outfit fw-bold text-dark m-0">Usuarios y roles</h2>
+        <p class="text-muted fs-7 mb-0">
+            {% if current_user.rol == 'superadmin' %}
+                Consulta las cuentas del sistema y filtra por empresa o nivel de acceso.
+            {% else %}
+                Consulta las cuentas y roles de acceso de tu equipo.
+            {% endif %}
+        </p>
     </div>
     {% if current_user.rol in ['admin', 'superadmin'] %}
         <a href="{{ url_for('dashboard.crear_usuario') }}" class="btn btn-primary rounded-pill px-4 py-2 fw-semibold fs-7 d-flex align-items-center">
@@ -13,6 +19,64 @@
         </a>
     {% endif %}
 </div>
+
+<section class="card border-0 shadow-sm mb-3" aria-label="Buscar y filtrar usuarios">
+    <div class="card-body">
+        <form method="get" action="{{ url_for('dashboard.listar_usuarios') }}" class="row g-2 align-items-end">
+            <div class="col-md-4">
+                <label for="buscar-usuario" class="form-label fs-7 fw-semibold">Buscar por correo</label>
+                <input id="buscar-usuario" class="form-control" type="search" name="q"
+                       value="{{ q }}" placeholder="usuario@empresa.com">
+            </div>
+            <div class="col-md-3">
+                <label for="filtro-rol" class="form-label fs-7 fw-semibold">Rol</label>
+                <select id="filtro-rol" name="rol" class="form-select">
+                    <option value="">Todos los roles</option>
+                    <option value="admin" {% if rol == 'admin' %}selected{% endif %}>Admin</option>
+                    <option value="usuario" {% if rol == 'usuario' %}selected{% endif %}>Usuario</option>
+                    {% if current_user.rol == 'superadmin' %}
+                        <option value="superadmin" {% if rol == 'superadmin' %}selected{% endif %}>Superadmin</option>
+                    {% endif %}
+                </select>
+            </div>
+            {% if current_user.rol == 'superadmin' %}
+                <div class="col-md-3">
+                    <label for="filtro-empresa-usuarios" class="form-label fs-7 fw-semibold">Empresa</label>
+                    <select id="filtro-empresa-usuarios" name="empresa_id" class="form-select">
+                        <option value="">Todas las empresas</option>
+                        {% for emp in empresas %}
+                            <option value="{{ emp.id }}" {% if empresa_id == emp.id %}selected{% endif %}>{{ emp.nombre }}</option>
+                        {% endfor %}
+                    </select>
+                    <input type="hidden" name="empresa_q" value="{{ empresa_q }}">
+                </div>
+            {% endif %}
+            <div class="col-md-2 d-flex gap-2">
+                <button type="submit" class="btn btn-primary flex-grow-1">Filtrar</button>
+                {% if q or rol or (current_user.rol == 'superadmin' and empresa_id) %}
+                    <a class="btn btn-outline-secondary" href="{{ url_for('dashboard.listar_usuarios') }}" aria-label="Limpiar filtros">Limpiar</a>
+                {% endif %}
+            </div>
+        </form>
+        {% if current_user.rol == 'superadmin' %}
+            <form method="get" action="{{ url_for('dashboard.listar_usuarios') }}" class="row g-2 align-items-end mt-1">
+                <input type="hidden" name="q" value="{{ q }}">
+                <input type="hidden" name="rol" value="{{ rol }}">
+                {% if empresa_id %}<input type="hidden" name="empresa_id" value="{{ empresa_id }}">{% endif %}
+                <div class="col-md-4">
+                    <label for="buscar-empresa-usuarios" class="form-label fs-7 fw-semibold">¿No encuentras la empresa?</label>
+                    <input id="buscar-empresa-usuarios" class="form-control" type="search" name="empresa_q"
+                           value="{{ empresa_q }}" placeholder="Buscar por nombre">
+                </div>
+                <div class="col-md-auto">
+                    <button type="submit" class="btn btn-outline-primary">Buscar empresa</button>
+                </div>
+                <small class="col-12 text-muted">El selector muestra hasta 50 empresas; busca para localizar otra.</small>
+            </form>
+        {% endif %}
+        <div class="small text-muted mt-3">{{ pagination.total }} usuario(s) en los resultados</div>
+    </div>
+</section>
 
 <div class="card shadow border-0">
     <div class="card-body p-0">
@@ -79,6 +143,13 @@
                             {% endif %}
                         </tr>
                     {% endfor %}
+                    {% if not usuarios %}
+                        <tr>
+                            <td colspan="{% if current_user.rol == 'superadmin' %}5{% elif current_user.rol == 'admin' %}4{% else %}3{% endif %}" class="text-center py-5 text-muted">
+                                No hay usuarios que coincidan con los filtros seleccionados.
+                            </td>
+                        </tr>
+                    {% endif %}
                 </tbody>
             </table>
         </div>
@@ -94,19 +165,19 @@
         </small>
         <ul class="pagination pagination-sm mb-0">
             <li class="page-item {% if not pagination.has_prev %}disabled{% endif %}">
-                <a class="page-link" href="{% if pagination.has_prev %}{{ url_for('dashboard.listar_usuarios', page=pagination.prev_num) }}{% else %}#{% endif %}">&laquo;</a>
+                <a class="page-link" href="{% if pagination.has_prev %}{{ url_for('dashboard.listar_usuarios', page=pagination.prev_num, q=q or None, rol=rol or None, empresa_id=empresa_id, empresa_q=empresa_q or None) }}{% else %}#{% endif %}">&laquo;</a>
             </li>
             {% for p in pagination.iter_pages(left_edge=1, right_edge=1, left_current=2, right_current=2) %}
                 {% if p %}
                     <li class="page-item {% if p == pagination.page %}active{% endif %}">
-                        <a class="page-link" href="{{ url_for('dashboard.listar_usuarios', page=p) }}">{{ p }}</a>
+                        <a class="page-link" href="{{ url_for('dashboard.listar_usuarios', page=p, q=q or None, rol=rol or None, empresa_id=empresa_id, empresa_q=empresa_q or None) }}">{{ p }}</a>
                     </li>
                 {% else %}
                     <li class="page-item disabled"><span class="page-link">...</span></li>
                 {% endif %}
             {% endfor %}
             <li class="page-item {% if not pagination.has_next %}disabled{% endif %}">
-                <a class="page-link" href="{% if pagination.has_next %}{{ url_for('dashboard.listar_usuarios', page=pagination.next_num) }}{% else %}#{% endif %}">&raquo;</a>
+                <a class="page-link" href="{% if pagination.has_next %}{{ url_for('dashboard.listar_usuarios', page=pagination.next_num, q=q or None, rol=rol or None, empresa_id=empresa_id, empresa_q=empresa_q or None) }}{% else %}#{% endif %}">&raquo;</a>
             </li>
         </ul>
     </div>

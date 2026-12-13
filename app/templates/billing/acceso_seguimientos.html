@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Acceso a seguimientos{% endblock %}
+
+{% block body %}
+<div class="mb-4">
+    <a class="small text-decoration-none" href="{{ url_for('billing.centro_gestion_empresa') }}">← Administración de empresa</a>
+    <h1 class="font-outfit fw-bold text-dark m-0 fs-3">Acceso a seguimientos</h1>
+    <p class="text-muted fs-7 mb-0">Configura quién puede consultar y gestionar seguimientos de {{ empresa.nombre }}.</p>
+</div>
+
+<section class="bg-white rounded shadow-sm p-4">
+    <p class="small text-muted">Política global actual: <strong>{{ politicas[politica_global] }}</strong></p>
+    <form method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="mb-3">
+            <label for="politica" class="form-label fw-semibold">Política de esta empresa</label>
+            <select id="politica" name="politica_acceso_seguimientos" class="form-select" required>
+                <option value="heredar" {% if not empresa.politica_acceso_seguimientos %}selected{% endif %}>Heredar política global</option>
+                {% for valor, etiqueta in politicas.items() %}
+                    <option value="{{ valor }}" {% if empresa.politica_acceso_seguimientos == valor %}selected{% endif %}>{{ etiqueta }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <ul class="small text-muted mb-4">
+            <li>Creador y responsable: solo ellos acceden.</li>
+            <li>Administradores, creador y responsable: los admins ven el tenant completo.</li>
+            <li>Toda la empresa: cualquier usuario del tenant puede gestionar seguimientos.</li>
+            <li>Usuarios seleccionados: creador, responsable y usuarios compartidos.</li>
+        </ul>
+        <p class="small text-muted">La política efectiva es: <strong>{{ politicas[politica_actual] }}</strong>.</p>
+        <button class="btn btn-primary" type="submit">Guardar configuración</button>
+    </form>
+</section>
+{% endblock %}
