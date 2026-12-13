@@ -63,6 +63,23 @@
     </div>
 {% else %}
     <!-- VISTA INQUILINO NORMAL -->
+    <nav class="acciones-rapidas" aria-label="Acciones rápidas">
+        {% if can_access(current_user, 'clients.manage_own') %}
+        <a class="accion-rapida" href="{{ url_for('crm.crear_cliente') }}">
+            <span aria-hidden="true">➕</span>Nuevo cliente
+        </a>
+        {% endif %}
+        {% if can_access(current_user, 'clients.view_own') %}
+        <a class="accion-rapida" href="{{ url_for('crm.listar_clientes') }}">
+            <span aria-hidden="true">👥</span>Ver clientes
+        </a>
+        {% endif %}
+        {% if can_access(current_user, 'followups.view') %}
+        <a class="accion-rapida" href="{{ url_for('crm.listar_seguimientos') }}">
+            <span aria-hidden="true">⏰</span>Seguimientos
+        </a>
+        {% endif %}
+    </nav>
     {% if clientes_por_estado %}
     {% set total = clientes_por_estado.values() | sum %}
     <section class="card mb-4" aria-labelledby="estados-heading">

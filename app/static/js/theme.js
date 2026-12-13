@@ -28,3 +28,19 @@
         }
     });
 })();
+
+document.addEventListener("click", (event) => {
+    if (!(event.target instanceof Element)) {
+        return;
+    }
+    const button = event.target.closest("[data-ver-clave]");
+    if (!button) {
+        return;
+    }
+
+    const input = document.getElementById("password");
+    if (!(input instanceof HTMLInputElement)) {
+        return;
+    }
+    input.type = input.type === "password" ? "text" : "password";
+});
