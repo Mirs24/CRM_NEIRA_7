@@ -1,5 +1,5 @@
-import os
 import importlib.util
+import os
 from pathlib import Path
 
 import pytest
@@ -66,7 +66,9 @@ def test_query_index_migration_supports_sqlite_upgrade_and_downgrade():
         / "versions"
         / "c8d7f6e5a4b3_client_query_indexes.py"
     )
-    spec = importlib.util.spec_from_file_location("client_query_indexes", migration_path)
+    spec = importlib.util.spec_from_file_location(
+        "client_query_indexes", migration_path
+    )
     migration = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(migration)
 
@@ -98,18 +100,26 @@ def test_query_index_migration_supports_sqlite_upgrade_and_downgrade():
         with Operations.context(context):
             migration.upgrade()
 
-        cliente_indexes = {index["name"] for index in inspect(connection).get_indexes("clientes")}
+        cliente_indexes = {
+            index["name"] for index in inspect(connection).get_indexes("clientes")
+        }
         assert "ix_clientes_empresa_estado_deleted_fecha" in cliente_indexes
         assert "ix_clientes_deleted_fecha" in cliente_indexes
-        usuario_indexes = {index["name"] for index in inspect(connection).get_indexes("usuarios")}
+        usuario_indexes = {
+            index["name"] for index in inspect(connection).get_indexes("usuarios")
+        }
         assert "ix_usuarios_empresa_fecha" in usuario_indexes
-        auditoria_indexes = {index["name"] for index in inspect(connection).get_indexes("auditorias")}
+        auditoria_indexes = {
+            index["name"] for index in inspect(connection).get_indexes("auditorias")
+        }
         assert "ix_auditorias_empresa_timestamp" in auditoria_indexes
 
         with Operations.context(context):
             migration.downgrade()
 
-        cliente_indexes = {index["name"] for index in inspect(connection).get_indexes("clientes")}
+        cliente_indexes = {
+            index["name"] for index in inspect(connection).get_indexes("clientes")
+        }
         assert cliente_indexes == {"ix_clientes_empresa_id"}
 
     engine.dispose()
@@ -163,7 +173,9 @@ def test_followup_access_policy_migration_supports_sqlite_upgrade_and_downgrade(
         / "versions"
         / "b84e2f1c6d90_followup_access_policies.py"
     )
-    spec = importlib.util.spec_from_file_location("followup_access_policies", migration_path)
+    spec = importlib.util.spec_from_file_location(
+        "followup_access_policies", migration_path
+    )
     migration = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(migration)
 
@@ -178,14 +190,18 @@ def test_followup_access_policy_migration_supports_sqlite_upgrade_and_downgrade(
         with Operations.context(context):
             migration.upgrade()
 
-        empresa_columns = {column["name"] for column in inspect(connection).get_columns("empresas")}
+        empresa_columns = {
+            column["name"] for column in inspect(connection).get_columns("empresas")
+        }
         assert "politica_acceso_seguimientos" in empresa_columns
         assert "configuracion_sistema" in inspect(connection).get_table_names()
         assert "seguimientos_compartidos" in inspect(connection).get_table_names()
 
         with Operations.context(context):
             migration.downgrade()
-        empresa_columns = {column["name"] for column in inspect(connection).get_columns("empresas")}
+        empresa_columns = {
+            column["name"] for column in inspect(connection).get_columns("empresas")
+        }
         assert "politica_acceso_seguimientos" not in empresa_columns
         assert "configuracion_sistema" not in inspect(connection).get_table_names()
 
@@ -215,8 +231,7 @@ def test_followup_sharing_migration_supports_sqlite_upgrade_and_downgrade():
             migration.upgrade()
         assert "seguimientos_compartidos" in inspect(connection).get_table_names()
         assert {
-            column["name"]
-            for column in inspect(connection).get_columns("empresas")
+            column["name"] for column in inspect(connection).get_columns("empresas")
         } >= {"id", "politica_acceso_seguimientos"}
 
         with Operations.context(context):
@@ -233,7 +248,9 @@ def test_section_permission_matrix_migration_supports_sqlite_upgrade_and_downgra
         / "versions"
         / "e91c4b7a2d60_section_permission_matrix.py"
     )
-    spec = importlib.util.spec_from_file_location("section_permission_matrix", migration_path)
+    spec = importlib.util.spec_from_file_location(
+        "section_permission_matrix", migration_path
+    )
     migration = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(migration)
 
@@ -244,9 +261,17 @@ def test_section_permission_matrix_migration_supports_sqlite_upgrade_and_downgra
             migration.upgrade()
         assert "permisos_seccion" in inspect(connection).get_table_names()
         column_names = {
-            column["name"] for column in inspect(connection).get_columns("permisos_seccion")
+            column["name"]
+            for column in inspect(connection).get_columns("permisos_seccion")
         }
-        assert {"nivel", "scope_id", "rol", "seccion", "puede_ver", "puede_gestionar"} <= column_names
+        assert {
+            "nivel",
+            "scope_id",
+            "rol",
+            "seccion",
+            "puede_ver",
+            "puede_gestionar",
+        } <= column_names
 
         with Operations.context(context):
             migration.downgrade()
@@ -273,7 +298,8 @@ def test_section_permission_migration_supports_sqlite_upgrade_and_downgrade():
             migration.upgrade()
         assert "permisos_seccion" in inspect(connection).get_table_names()
         assert "ix_permisos_seccion_lookup" in {
-            index["name"] for index in inspect(connection).get_indexes("permisos_seccion")
+            index["name"]
+            for index in inspect(connection).get_indexes("permisos_seccion")
         }
         with Operations.context(context):
             migration.downgrade()
@@ -337,8 +363,11 @@ def test_audit_permission_migration_preserves_existing_company_access():
 
         with Operations.context(context):
             migration.downgrade()
-        assert connection.exec_driver_sql(
-            "SELECT COUNT(*) FROM permisos_seccion WHERE seccion = 'auditoria'"
-        ).scalar_one() == 0
+        assert (
+            connection.exec_driver_sql(
+                "SELECT COUNT(*) FROM permisos_seccion WHERE seccion = 'auditoria'"
+            ).scalar_one()
+            == 0
+        )
 
     engine.dispose()

@@ -5,9 +5,8 @@ Revises: f36a1c8b9d20
 Create Date: 2026-11-01
 """
 
-from alembic import op
 import sqlalchemy as sa
-
+from alembic import op
 
 revision = "91d4f7a2c6e8"
 down_revision = "f36a1c8b9d20"
@@ -21,9 +20,7 @@ def upgrade():
         sa.Column("empresa_id", sa.Integer(), nullable=False),
         sa.Column("habilitado", sa.Boolean(), nullable=False),
         sa.Column("actualizado_en", sa.DateTime(timezone=True), nullable=True),
-        sa.ForeignKeyConstraint(
-            ["empresa_id"], ["empresas.id"], ondelete="CASCADE"
-        ),
+        sa.ForeignKeyConstraint(["empresa_id"], ["empresas.id"], ondelete="CASCADE"),
         sa.PrimaryKeyConstraint("empresa_id"),
     )
     op.create_table(
@@ -52,9 +49,7 @@ def upgrade():
         sa.ForeignKeyConstraint(
             ["creado_por_id"], ["usuarios.id"], ondelete="SET NULL"
         ),
-        sa.ForeignKeyConstraint(
-            ["empresa_id"], ["empresas.id"], ondelete="CASCADE"
-        ),
+        sa.ForeignKeyConstraint(["empresa_id"], ["empresas.id"], ondelete="CASCADE"),
         sa.PrimaryKeyConstraint("id"),
     )
     op.create_index(

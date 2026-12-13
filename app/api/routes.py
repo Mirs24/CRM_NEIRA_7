@@ -6,11 +6,36 @@ from flask import Blueprint, g, jsonify, request
 from app.models import Cliente, db
 from app.utils.api_auth import token_required
 from app.utils.auditoria import registrar_auditoria
-from app.utils.permissions import verificar_limite_clientes
+from app.utils.permissions import user_has_permission, verificar_limite_clientes
 
 logger = logging.getLogger(__name__)
 
 api_bp = Blueprint("api", __name__, url_prefix="/api/v1")
+
+
+def _validar(data):
+    """Devuelve un mensaje de error si los datos no son válidos."""
+    if not isinstance(data, dict):
+        return "El cuerpo debe ser un objeto JSON"
+    for campo, maximo in (("nombre", 150), ("email", 150), ("telefono", 50)):
+        valor = data.get(campo)
+        if valor is not None and (not isinstance(valor, str) or len(valor) > maximo):
+            return f"El campo '{campo}' debe ser texto de máximo {maximo} caracteres"
+    if data.get("estado") not in (None, "", "prospecto", "activo", "inactivo"):
+        return "El estado debe ser prospecto, activo o inactivo"
+    return None
+
+
+def _sin_permiso_de_escritura():
+    return g.api_user.rol != "superadmin" and not user_has_permission(
+        g.api_user, "clients.manage_own"
+    )
+
+
+@api_bp.before_request
+def _limitar_tamano():
+    if (request.content_length or 0) > 64 * 1024:
+        return jsonify({"status": "error", "message": "Petición demasiado grande"}), 413
 
 
 @api_bp.route("/clientes", methods=["GET"])
@@ -25,9 +50,8 @@ def get_clientes():
     query = Cliente.query.filter_by(deleted_at=None)
     if g.api_user.rol != "superadmin":
         query = query.filter_by(empresa_id=g.api_empresa.id)
-    pagination = (
-        query.order_by(Cliente.id.asc())
-        .paginate(page=page, per_page=per_page, error_out=False)
+    pagination = query.order_by(Cliente.id.asc()).paginate(
+        page=page, per_page=per_page, error_out=False
     )
 
     res = []
@@ -64,7 +88,12 @@ def create_cliente():
     Crea un nuevo cliente para el tenant autenticado, validando los límites de su plan.
     Si es Superadmin, se debe especificar la 'empresa_id' en el cuerpo.
     """
-    data = request.get_json() or {}
+    if _sin_permiso_de_escritura():
+        return jsonify({"status": "error", "message": "Sin permiso"}), 403
+    data = request.get_json(silent=True) or {}
+    error = _validar(data)
+    if error:
+        return jsonify({"status": "error", "message": error}), 400
     nombre = data.get("nombre")
     email = data.get("email")
     telefono = data.get("telefono")
@@ -180,7 +209,12 @@ def update_cliente(id):
     if not cliente:
         return jsonify({"status": "error", "message": "Cliente no encontrado"}), 404
 
-    data = request.get_json() or {}
+    if _sin_permiso_de_escritura():
+        return jsonify({"status": "error", "message": "Sin permiso"}), 403
+    data = request.get_json(silent=True) or {}
+    error = _validar(data)
+    if error:
+        return jsonify({"status": "error", "message": error}), 400
     cliente.nombre = data.get("nombre") or cliente.nombre
     cliente.email = data.get("email") if "email" in data else cliente.email
     cliente.telefono = data.get("telefono") if "telefono" in data else cliente.telefono
@@ -226,6 +260,8 @@ def delete_cliente(id):
     if not cliente:
         return jsonify({"status": "error", "message": "Cliente no encontrado"}), 404
 
+    if _sin_permiso_de_escritura():
+        return jsonify({"status": "error", "message": "Sin permiso"}), 403
     nombre = cliente.nombre
     cliente.deleted_at = datetime.now(timezone.utc)  # Fix #10
     db.session.commit()

@@ -63,12 +63,16 @@ def test_api_bearer_token_rejects_invalid_token(client):
 
     assert response.status_code == 401
     assert response.json["status"] == "error"
-    assert "inválido" in response.json["message"] or "revocado" in response.json["message"]
+    assert (
+        "inválido" in response.json["message"] or "revocado" in response.json["message"]
+    )
 
 
 def test_api_client_list_is_paginated_with_a_hard_page_size_limit(client, app):
     with app.app_context():
-        empresa = Empresa(nombre="Empresa API Paginada", plan="pro", limite_clientes=200)
+        empresa = Empresa(
+            nombre="Empresa API Paginada", plan="pro", limite_clientes=200
+        )
         db.session.add(empresa)
         db.session.commit()
         db.session.add_all(
@@ -217,17 +221,13 @@ def test_api_tenant_cannot_read_or_mutate_another_tenant_clients(client, app):
 
     headers = {"Authorization": f"Bearer {raw_token}"}
     list_response = client.get("/api/v1/clientes", headers=headers)
-    detail_response = client.get(
-        f"/api/v1/clientes/{cliente_b_id}", headers=headers
-    )
+    detail_response = client.get(f"/api/v1/clientes/{cliente_b_id}", headers=headers)
     update_response = client.put(
         f"/api/v1/clientes/{cliente_b_id}",
         json={"nombre": "Intento de acceso"},
         headers=headers,
     )
-    delete_response = client.delete(
-        f"/api/v1/clientes/{cliente_b_id}", headers=headers
-    )
+    delete_response = client.delete(f"/api/v1/clientes/{cliente_b_id}", headers=headers)
 
     assert list_response.status_code == 200
     assert [row["nombre"] for row in list_response.json["data"]] == ["Cliente API A"]

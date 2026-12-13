@@ -409,9 +409,8 @@ def listar_clientes():
         if estado:
             query = query.filter_by(estado=estado)
 
-        pagination = (
-            query.order_by(Cliente.fecha_creacion.desc())
-            .paginate(page=page, per_page=per_page, error_out=False)
+        pagination = query.order_by(Cliente.fecha_creacion.desc()).paginate(
+            page=page, per_page=per_page, error_out=False
         )
         clientes = pagination.items
         total_eliminados = (
@@ -753,9 +752,7 @@ def crear_cliente():
     empresa_q = request.args.get("empresa_q", "", type=str).strip()
     empresa_seleccionada_id = request.args.get("empresa_id", type=int)
     if current_user.rol == "superadmin":
-        empresas = buscar_empresas_para_selector(
-            empresa_q, empresa_seleccionada_id
-        )
+        empresas = buscar_empresas_para_selector(empresa_q, empresa_seleccionada_id)
 
     return render_template(
         "crm/crear_cliente.html",
@@ -875,9 +872,8 @@ def papelera():
     if current_user.rol == "superadmin":
         query = query.options(selectinload(Cliente.empresa))
     query = query.filter_by(empresa_id=empresa_id)
-    pagination = (
-        query.order_by(Cliente.deleted_at.desc(), Cliente.id.desc())
-        .paginate(page=page, per_page=50, error_out=False)
+    pagination = query.order_by(Cliente.deleted_at.desc(), Cliente.id.desc()).paginate(
+        page=page, per_page=50, error_out=False
     )
     return render_template(
         "crm/papelera.html",
@@ -903,6 +899,13 @@ def restaurar_cliente(id):
         return redirect(url_for("crm.listar_clientes"))
     if not user_has_permission(current_user, "clients.manage_own"):
         abort(403)
+    if (
+        cliente.deleted_at is not None
+        and current_user.rol != "superadmin"
+        and not verificar_limite_clientes(cliente.empresa)
+    ):
+        flash("No puedes restaurar: alcanzaste el límite de tu plan.", "danger")
+        return redirect(url_for("crm.papelera"))
     try:
         cliente.deleted_at = None
         db.session.commit()
@@ -965,10 +968,9 @@ def kanban():
             estado=estado, deleted_at=None, empresa_id=empresa_id
         )
         page = max(request.args.get(f"{estado}_page", 1, type=int), 1)
-        return (
-            query.order_by(Cliente.fecha_creacion.desc(), Cliente.id.desc())
-            .paginate(page=page, per_page=per_page, error_out=False)
-        )
+        return query.order_by(
+            Cliente.fecha_creacion.desc(), Cliente.id.desc()
+        ).paginate(page=page, per_page=per_page, error_out=False)
 
     prospectos = paginar_estado("prospecto")
     activos = paginar_estado("activo")
@@ -1043,9 +1045,7 @@ def exportar_csv():
         return redirect(url_for("crm.listar_clientes"))
     query = Cliente.query.filter_by(deleted_at=None, empresa_id=empresa_id)
 
-    registrar_auditoria(
-        "Exportó lista de clientes en CSV", empresa_id=empresa_id
-    )
+    registrar_auditoria("Exportó lista de clientes en CSV", empresa_id=empresa_id)
 
     def generar_csv():
         output = io.StringIO()
@@ -1067,9 +1067,11 @@ def exportar_csv():
                     cliente.email or "",
                     cliente.telefono or "",
                     cliente.estado,
-                    cliente.fecha_creacion.strftime("%Y-%m-%d %H:%M")
-                    if cliente.fecha_creacion
-                    else "",
+                    (
+                        cliente.fecha_creacion.strftime("%Y-%m-%d %H:%M")
+                        if cliente.fecha_creacion
+                        else ""
+                    ),
                 ]
             )
             if index % 500 == 0:
@@ -1270,25 +1272,37 @@ def seguimientos_cliente(id):
         return redirect(url_for("crm.seguimientos_cliente", id=id))
 
     page = max(request.args.get("page", 1, type=int), 1)
-    query = SeguimientoCliente.query.filter_by(
-        empresa_id=cliente.empresa_id, cliente_id=cliente.id
-    ).join(Cliente).filter(Cliente.empresa_id == SeguimientoCliente.empresa_id)
+    query = (
+        SeguimientoCliente.query.filter_by(
+            empresa_id=cliente.empresa_id, cliente_id=cliente.id
+        )
+        .join(Cliente)
+        .filter(Cliente.empresa_id == SeguimientoCliente.empresa_id)
+    )
     query = aplicar_acceso_seguimientos(query, current_user, cliente.empresa_id)
-    usuarios_q = request.args.get("usuario_q", "", type=str).strip() if puede_asignar else ""
+    usuarios_q = (
+        request.args.get("usuario_q", "", type=str).strip() if puede_asignar else ""
+    )
     usuarios = []
     if puede_asignar:
         usuarios_query = Usuario.query.filter_by(empresa_id=cliente.empresa_id)
         if usuarios_q:
-            usuarios_query = usuarios_query.filter(Usuario.email.ilike(f"%{usuarios_q}%"))
+            usuarios_query = usuarios_query.filter(
+                Usuario.email.ilike(f"%{usuarios_q}%")
+            )
         usuarios = usuarios_query.order_by(Usuario.email).limit(50).all()
         if current_user.empresa_id == cliente.empresa_id and all(
             usuario.id != current_user.id for usuario in usuarios
         ):
             usuarios.append(current_user._get_current_object())
     pagination = (
-        query
-        .options(selectinload(SeguimientoCliente.responsable), selectinload(SeguimientoCliente.creador))
-        .order_by(SeguimientoCliente.fecha_creacion.desc(), SeguimientoCliente.id.desc())
+        query.options(
+            selectinload(SeguimientoCliente.responsable),
+            selectinload(SeguimientoCliente.creador),
+        )
+        .order_by(
+            SeguimientoCliente.fecha_creacion.desc(), SeguimientoCliente.id.desc()
+        )
         .paginate(page=page, per_page=20, error_out=False)
     )
     return render_template(

@@ -5,9 +5,8 @@ Revises: e91c4b7a2d60
 Create Date: 2026-11-01
 """
 
-from alembic import op
 import sqlalchemy as sa
-
+from alembic import op
 
 revision = "f36a1c8b9d20"
 down_revision = "e91c4b7a2d60"

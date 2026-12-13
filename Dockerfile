@@ -41,7 +41,7 @@ USER crm
 EXPOSE 5010
 
 # Healthcheck para Docker: comprueba /health
-HEALTHCHECK --interval=30s --timeout=3s --retries=3 CMD curl --fail http://localhost:5010/health || exit 1
+HEALTHCHECK --interval=30s --timeout=3s --retries=3 CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:5010/health', timeout=2)"
 
 # Entrypoint que permite sobrescribir variables de Gunicorn en runtime
 ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]

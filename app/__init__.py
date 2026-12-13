@@ -37,7 +37,15 @@ def _ensure_superadmin(app):
 
         usuario = Usuario.query.filter_by(email=superadmin_email).first()
         if usuario is None:
-            if app.config.get("ENVIRONMENT") == "production" and not superadmin_password:
+            if (
+                not superadmin_password
+                and app.config.get("ENVIRONMENT") != "production"
+            ):
+                app.logger.warning(
+                    "Define SUPERADMIN_PASSWORD para crear el superadmin."
+                )
+                return
+            if not superadmin_password:
                 raise ValueError(
                     "ERROR: En producción se requiere SUPERADMIN_PASSWORD para crear el superadmin global. "
                     "Configura esa variable de entorno antes de iniciar la aplicación."
@@ -45,7 +53,7 @@ def _ensure_superadmin(app):
 
             usuario = Usuario(
                 email=superadmin_email,
-                password=superadmin_password or "Admin123!",
+                password=superadmin_password,
                 rol="superadmin",
                 empresa_id=None,
             )
@@ -162,7 +170,9 @@ def create_app():
     Talisman(
         app,
         force_https=app.config.get("TALISMAN_FORCE_HTTPS", False),
-        strict_transport_security=app.config.get("TALISMAN_STRICT_TRANSPORT_SECURITY", False),
+        strict_transport_security=app.config.get(
+            "TALISMAN_STRICT_TRANSPORT_SECURITY", False
+        ),
         content_security_policy=app.config.get("TALISMAN_CONTENT_SECURITY_POLICY"),
         content_security_policy_nonce_in=["script-src"],
     )
@@ -189,20 +199,28 @@ def create_app():
         avisos_sistema = []
         puede_publicar_aviso_empresa = False
         if current_user.is_authenticated:
-            aviso_global = AvisoSistema.query.filter_by(
-                audiencia="global", empresa_id=None, activo=True
-            ).order_by(AvisoSistema.fecha_creacion.desc()).first()
+            aviso_global = (
+                AvisoSistema.query.filter_by(
+                    audiencia="global", empresa_id=None, activo=True
+                )
+                .order_by(AvisoSistema.fecha_creacion.desc())
+                .first()
+            )
             if aviso_global:
                 avisos_sistema.append(aviso_global)
             puede_publicar_aviso_empresa = avisos_locales_habilitados(
                 current_user.empresa_id
             )
             if current_user.empresa_id and puede_publicar_aviso_empresa:
-                aviso_empresa = AvisoSistema.query.filter_by(
-                    audiencia="empresa",
-                    empresa_id=current_user.empresa_id,
-                    activo=True,
-                ).order_by(AvisoSistema.fecha_creacion.desc()).first()
+                aviso_empresa = (
+                    AvisoSistema.query.filter_by(
+                        audiencia="empresa",
+                        empresa_id=current_user.empresa_id,
+                        activo=True,
+                    )
+                    .order_by(AvisoSistema.fecha_creacion.desc())
+                    .first()
+                )
                 if aviso_empresa:
                     avisos_sistema.append(aviso_empresa)
         return {
@@ -215,9 +233,13 @@ def create_app():
                 and puede_publicar_aviso_empresa
                 and user_has_permission(current_user, "activity.manage")
             ),
-            "system_background_type": configuracion.fondo_tipo if configuracion else None,
+            "system_background_type": (
+                configuracion.fondo_tipo if configuracion else None
+            ),
             "system_background_url": (
-                url_for("admin.servir_fondo_sistema", filename=configuracion.fondo_archivo)
+                url_for(
+                    "admin.servir_fondo_sistema", filename=configuracion.fondo_archivo
+                )
                 if configuracion and configuracion.fondo_archivo
                 else None
             ),
@@ -259,7 +281,8 @@ def create_app():
         try:
             db.session.execute(text("SELECT 1"))
         except Exception as e:
-            status["db"] = f"error: {str(e)}"
+            app.logger.error(f"Health check: {e}")
+            status["db"] = "error"
             status["status"] = "degraded"
             http_code = 503
         finally:
@@ -283,6 +306,7 @@ def create_app():
             if app.config.get("ENVIRONMENT") == "development":
                 db.create_all()
                 _ensure_development_company_policy_column(db.engine)
+
     return app
 
 

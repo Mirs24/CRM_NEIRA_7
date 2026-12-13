@@ -293,9 +293,13 @@ def avisos_empresa():
         flash("Aviso publicado para el personal de tu empresa.", "success")
         return redirect(url_for("billing.avisos_empresa"))
 
-    aviso_activo = AvisoSistema.query.filter_by(
-        audiencia="empresa", empresa_id=empresa_id, activo=True
-    ).order_by(AvisoSistema.fecha_creacion.desc()).first()
+    aviso_activo = (
+        AvisoSistema.query.filter_by(
+            audiencia="empresa", empresa_id=empresa_id, activo=True
+        )
+        .order_by(AvisoSistema.fecha_creacion.desc())
+        .first()
+    )
     return render_template(
         "admin/avisos.html",
         aviso_activo=aviso_activo,
@@ -345,9 +349,13 @@ def reenviar_aviso_empresa():
     if not empresa_id or not avisos_locales_habilitados(empresa_id):
         abort(403)
 
-    actual = AvisoSistema.query.filter_by(
-        audiencia="empresa", empresa_id=empresa_id, activo=True
-    ).order_by(AvisoSistema.fecha_creacion.desc()).first()
+    actual = (
+        AvisoSistema.query.filter_by(
+            audiencia="empresa", empresa_id=empresa_id, activo=True
+        )
+        .order_by(AvisoSistema.fecha_creacion.desc())
+        .first()
+    )
     if not actual:
         flash("No hay un aviso local activo para volver a enviar.", "info")
         return redirect(url_for("billing.avisos_empresa"))
@@ -369,9 +377,7 @@ def reenviar_aviso_empresa():
         logger.exception("No se pudo reenviar aviso local para empresa %s", empresa_id)
         flash("No se pudo reenviar el aviso de tu empresa.", "danger")
         return redirect(url_for("billing.avisos_empresa"))
-    registrar_auditoria(
-        "Reenvió el aviso interno a su empresa", empresa_id=empresa_id
-    )
+    registrar_auditoria("Reenvió el aviso interno a su empresa", empresa_id=empresa_id)
     flash("Aviso enviado nuevamente al personal de tu empresa.", "success")
     return redirect(url_for("billing.avisos_empresa"))
 
@@ -392,14 +398,23 @@ def configurar_permisos_secciones():
                 PermisoSeccion.query.filter_by(
                     nivel="empresa", scope_id=empresa.id, rol="usuario"
                 ).delete(synchronize_session=False)
-                flash("Los permisos del rol Usuario vuelven a heredar los globales.", "success")
+                flash(
+                    "Los permisos del rol Usuario vuelven a heredar los globales.",
+                    "success",
+                )
             else:
                 for seccion in SECCIONES_PERMISOS:
                     puede_gestionar = request.form.get(f"gestionar_{seccion}") == "on"
-                    puede_ver = request.form.get(f"ver_{seccion}") == "on" or puede_gestionar
+                    puede_ver = (
+                        request.form.get(f"ver_{seccion}") == "on" or puede_gestionar
+                    )
                     guardar_override_seccion(
-                        "empresa", empresa.id, "usuario", seccion,
-                        puede_ver, puede_gestionar,
+                        "empresa",
+                        empresa.id,
+                        "usuario",
+                        seccion,
+                        puede_ver,
+                        puede_gestionar,
                     )
                 flash("Permisos base del rol Usuario actualizados.", "success")
             db.session.commit()
@@ -421,22 +436,26 @@ def configurar_permisos_secciones():
                 for seccion in SECCIONES_PERMISOS:
                     ver = request.form.get(f"ver_{seccion}", "heredar")
                     gestionar = request.form.get(f"gestionar_{seccion}", "heredar")
-                    if ver not in {"heredar", "permitir", "denegar"} or gestionar not in {
-                        "heredar", "permitir", "denegar"
-                    }:
+                    if ver not in {
+                        "heredar",
+                        "permitir",
+                        "denegar",
+                    } or gestionar not in {"heredar", "permitir", "denegar"}:
                         abort(400)
                     if ver == "heredar" and gestionar == "heredar":
-                        eliminar_override_seccion(
-                            "usuario", usuario.id, "", seccion
-                        )
+                        eliminar_override_seccion("usuario", usuario.id, "", seccion)
                         continue
                     puede_ver = None if ver == "heredar" else ver == "permitir"
                     puede_gestionar = (
                         None if gestionar == "heredar" else gestionar == "permitir"
                     )
                     guardar_override_seccion(
-                        "usuario", usuario.id, "", seccion,
-                        puede_ver, puede_gestionar,
+                        "usuario",
+                        usuario.id,
+                        "",
+                        seccion,
+                        puede_ver,
+                        puede_gestionar,
                     )
             db.session.commit()
             return redirect(
@@ -462,7 +481,11 @@ def configurar_permisos_secciones():
 
     capacidades_rol = {
         seccion: obtener_capacidades_seccion(
-            type("RolePrincipal", (), {"rol": "usuario", "id": 0, "empresa_id": empresa.id})(),
+            type(
+                "RolePrincipal",
+                (),
+                {"rol": "usuario", "id": 0, "empresa_id": empresa.id},
+            )(),
             seccion,
         )
         for seccion in SECCIONES_PERMISOS
@@ -547,7 +570,14 @@ def gestionar_plan():
 
     if request.method == "POST":
         nuevo_plan = request.form.get("plan")
-        if nuevo_plan in ["free", "pro", "enterprise"]:
+        niveles = {"free": 0, "pro": 1, "enterprise": 2}
+        if niveles.get(nuevo_plan, -1) > niveles.get(empresa.plan, 0):
+            flash(
+                "Para mejorar tu plan, solicita la activación al administrador "
+                "del sistema tras confirmar el pago.",
+                "warning",
+            )
+        elif nuevo_plan in niveles:
             empresa.plan = nuevo_plan
             # Actualizar límites según el plan estándar
             limites = {"free": 5, "pro": 100, "enterprise": 999999}

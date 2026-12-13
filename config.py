@@ -7,8 +7,10 @@ from dotenv import load_dotenv
 # Carga las variables del archivo .env en desarrollo
 load_dotenv()
 
+
 class Config:
     """Configuración base compartida por todos los entornos."""
+
     # Seguridad: la SECRET_KEY DEBE definirse en variable de entorno.
     # Si no está definida, lanzamos un error explícito para evitar deployments inseguros.
     SECRET_KEY = os.environ.get("SECRET_KEY")
@@ -16,7 +18,7 @@ class Config:
         raise ValueError(
             "ERROR: La variable de entorno SECRET_KEY no está definida. "
             "Crea un archivo .env con SECRET_KEY=<clave-aleatoria-segura>. "
-            "Genera una con: python -c \"import secrets; print(secrets.token_hex(32))\""
+            'Genera una con: python -c "import secrets; print(secrets.token_hex(32))"'
         )
 
     ENVIRONMENT = os.environ.get("FLASK_ENV", "development")
@@ -24,17 +26,30 @@ class Config:
     REMEMBER_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = "Lax"
     REMEMBER_COOKIE_SAMESITE = "Lax"
-    SESSION_COOKIE_SECURE = os.environ.get("SESSION_COOKIE_SECURE", "true" if ENVIRONMENT == "production" else "false").lower() == "true"
-    REMEMBER_COOKIE_SECURE = os.environ.get("REMEMBER_COOKIE_SECURE", "true" if ENVIRONMENT == "production" else "false").lower() == "true"
+    SESSION_COOKIE_SECURE = (
+        os.environ.get(
+            "SESSION_COOKIE_SECURE", "true" if ENVIRONMENT == "production" else "false"
+        ).lower()
+        == "true"
+    )
+    REMEMBER_COOKIE_SECURE = (
+        os.environ.get(
+            "REMEMBER_COOKIE_SECURE", "true" if ENVIRONMENT == "production" else "false"
+        ).lower()
+        == "true"
+    )
     PREFERRED_URL_SCHEME = "https" if ENVIRONMENT == "production" else "http"
     PERMANENT_SESSION_LIFETIME = timedelta(days=7)
     REMEMBER_COOKIE_DURATION = timedelta(days=30)
     WTF_CSRF_TIME_LIMIT = None
     WTF_CSRF_HEADERS = ["X-CSRFToken", "X-CSRF-Token"]
-    TALISMAN_STRICT_TRANSPORT_SECURITY = os.environ.get(
-        "TALISMAN_STRICT_TRANSPORT_SECURITY",
-        "true" if ENVIRONMENT == "production" else "false",
-    ).lower() == "true"
+    TALISMAN_STRICT_TRANSPORT_SECURITY = (
+        os.environ.get(
+            "TALISMAN_STRICT_TRANSPORT_SECURITY",
+            "true" if ENVIRONMENT == "production" else "false",
+        ).lower()
+        == "true"
+    )
     TALISMAN_STRICT_TRANSPORT_SECURITY_MAX_AGE = 31536000
     TALISMAN_STRICT_TRANSPORT_SECURITY_INCLUDE_SUBDOMAINS = True
 
@@ -46,10 +61,13 @@ class Config:
 
     # Flask-Talisman: configuración de cabeceras de seguridad HTTP
     # Forzar HTTPS por defecto en entornos de producción a menos que se indique lo contrario
-    TALISMAN_FORCE_HTTPS = os.environ.get(
-        "FORCE_HTTPS",
-        "true" if ENVIRONMENT == "production" else "false",
-    ).lower() == "true"
+    TALISMAN_FORCE_HTTPS = (
+        os.environ.get(
+            "FORCE_HTTPS",
+            "true" if ENVIRONMENT == "production" else "false",
+        ).lower()
+        == "true"
+    )
     TALISMAN_CONTENT_SECURITY_POLICY = {
         "default-src": "'self'",
         "connect-src": [
@@ -79,6 +97,7 @@ class Config:
 
 class DevelopmentConfig(Config):
     """Configuración de desarrollo: debug activado, SQLite local."""
+
     DEBUG = True
     SQLALCHEMY_DATABASE_URI = (
         os.environ.get("DATABASE_URL") or "sqlite:///mini_crm_dev.db"
@@ -87,8 +106,9 @@ class DevelopmentConfig(Config):
 
 class ProductionConfig(Config):
     """Configuración de producción: debug desactivado, PostgreSQL recomendado."""
+
     DEBUG = False
-    
+
     # En producción, DATABASE_URL debe estar definida obligatoriamente
     _prod_db_url = os.environ.get("DATABASE_URL")
     if not _prod_db_url:
@@ -104,9 +124,10 @@ class ProductionConfig(Config):
 # Mapa de entornos para selección desde variable FLASK_ENV
 config_map = {
     "development": DevelopmentConfig,
-    "production":  ProductionConfig,
-    "default":     DevelopmentConfig,
+    "production": ProductionConfig,
+    "default": DevelopmentConfig,
 }
+
 
 def get_config():
     """Retorna la clase de configuración según FLASK_ENV."""

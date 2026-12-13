@@ -9,6 +9,7 @@ from app.extensions import db
 @pytest.fixture(scope="function")
 def app():
     os.environ["FLASK_ENV"] = "development"
+    os.environ["SUPERADMIN_PASSWORD"] = "Admin123!"  # solo para pruebas
     os.environ["SECRET_KEY"] = "test-secret-key-1234567890"
     os.environ["DATABASE_URL"] = "sqlite:///:memory:"
     app = create_app()

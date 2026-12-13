@@ -53,13 +53,14 @@ services:
       DATABASE_URL: ${DATABASE_URL}
       REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
       FORCE_HTTPS: "False"
+      SUPERADMIN_PASSWORD: ${SUPERADMIN_PASSWORD:-}
       PORT: "5010"
     ports:
       - "5010:5010"
     volumes:
       - ./logs:/app/logs  # Persistir logs localmente
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:5010/health"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5010/health', timeout=2)"]
       interval: 30s
       timeout: 10s
       retries: 3

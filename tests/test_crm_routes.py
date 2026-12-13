@@ -183,9 +183,12 @@ def test_superadmin_client_views_require_a_company_and_never_combine_tenants(cli
     assert export.status_code == 200
     assert "Contacto exclusivo A" in export_csv
     assert "Contacto exclusivo B" not in export_csv
-    assert client.get(
-        "/crm/clientes/exportar/csv", base_url="http://localhost"
-    ).status_code == 302
+    assert (
+        client.get(
+            "/crm/clientes/exportar/csv", base_url="http://localhost"
+        ).status_code
+        == 302
+    )
 
     kanban = client.get(
         f"/crm/clientes/kanban?empresa_id={empresa_a.id}",
@@ -194,9 +197,10 @@ def test_superadmin_client_views_require_a_company_and_never_combine_tenants(cli
     assert kanban.status_code == 200
     assert b"Contacto exclusivo A" in kanban.data
     assert b"Contacto exclusivo B" not in kanban.data
-    assert client.get(
-        "/crm/clientes/kanban", base_url="http://localhost"
-    ).status_code == 302
+    assert (
+        client.get("/crm/clientes/kanban", base_url="http://localhost").status_code
+        == 302
+    )
 
     dashboard = client.get("/dashboard/", base_url="http://localhost")
     assert "Clientes Totales" not in dashboard.get_data(as_text=True)
@@ -207,9 +211,7 @@ def test_superadmin_user_list_filters_by_company_role_and_email(client):
     from app.models import db as app_db
 
     register_and_login(client, email="user-filter-global@example.com")
-    superadmin = Usuario.query.filter_by(
-        email="user-filter-global@example.com"
-    ).first()
+    superadmin = Usuario.query.filter_by(email="user-filter-global@example.com").first()
     assert superadmin is not None
     superadmin.rol = "superadmin"
     superadmin.empresa_id = None
@@ -276,8 +278,12 @@ def test_company_admin_has_a_single_company_management_center(client):
 def test_company_admin_can_configure_automatic_assignment_strategies(client):
     from datetime import date, timedelta
 
-    from app.models import (Cliente, ConfiguracionAutomatizacionEmpresa,
-                            SeguimientoCliente, Usuario)
+    from app.models import (
+        Cliente,
+        ConfiguracionAutomatizacionEmpresa,
+        SeguimientoCliente,
+        Usuario,
+    )
     from app.models import db as app_db
 
     register_and_login(client, email="auto-assignment@example.com")
@@ -470,9 +476,7 @@ def test_superadmin_can_upload_and_remove_system_background(client, app, tmp_pat
         follow_redirects=True,
         base_url="http://localhost",
     )
-    assert "El contenido no coincide con el formato" in rejected.get_data(
-        as_text=True
-    )
+    assert "El contenido no coincide con el formato" in rejected.get_data(as_text=True)
     assert list(tmp_path.iterdir()) == []
 
     png = base64.b64decode(
@@ -501,9 +505,7 @@ def test_superadmin_can_upload_and_remove_system_background(client, app, tmp_pat
     assert filename.endswith(".png")
     assert configuracion.fondo_tipo == "imagen"
     assert (tmp_path / filename).is_file()
-    asset = client.get(
-        f"/admin/fondo-sistema/{filename}", base_url="http://localhost"
-    )
+    asset = client.get(f"/admin/fondo-sistema/{filename}", base_url="http://localhost")
     assert asset.status_code == 200
     assert asset.mimetype == "image/png"
     assert asset.headers["X-Content-Type-Options"] == "nosniff"
@@ -546,9 +548,12 @@ def test_superadmin_can_upload_and_remove_system_background(client, app, tmp_pat
     assert configuracion.fondo_archivo is None
     assert configuracion.fondo_tipo is None
     assert not (tmp_path / video_filename).exists()
-    assert client.get(
-        f"/admin/fondo-sistema/{video_filename}", base_url="http://localhost"
-    ).status_code == 404
+    assert (
+        client.get(
+            f"/admin/fondo-sistema/{video_filename}", base_url="http://localhost"
+        ).status_code
+        == 404
+    )
 
 
 def test_regular_admin_cannot_manage_system_background(client):
@@ -565,7 +570,7 @@ def test_global_and_company_announcements_stay_independent(client):
     register_and_login(client, email="announcement-owner-a@example.com")
     admin_a = Usuario.query.filter_by(email="announcement-owner-a@example.com").first()
     assert admin_a is not None
-    empresa_a = admin_a.empresa
+    admin_a.empresa
     empresa_b = Empresa(
         nombre="Empresa avisos B",
         plan="pro",
@@ -636,7 +641,9 @@ def test_global_and_company_announcements_stay_independent(client):
     assert aviso_global_nuevo is not None
     assert aviso_global_nuevo.id != aviso_global_anterior.id
     assert aviso_global_nuevo.mensaje == aviso_global_anterior.mensaje
-    assert aviso_global_nuevo.duracion_segundos == aviso_global_anterior.duracion_segundos
+    assert (
+        aviso_global_nuevo.duracion_segundos == aviso_global_anterior.duracion_segundos
+    )
 
     client.get("/auth/logout", base_url="http://localhost")
     login_page = client.get("/auth/login", base_url="http://localhost")
@@ -677,9 +684,11 @@ def test_global_and_company_announcements_stay_independent(client):
     assert aviso_local_anterior.duracion_segundos == 0
     response = client.post(
         "/billing/avisos/reenviar",
-        data={"csrf_token": get_csrf_token(client.get(
-            "/billing/avisos", base_url="http://localhost"
-        ))},
+        data={
+            "csrf_token": get_csrf_token(
+                client.get("/billing/avisos", base_url="http://localhost")
+            )
+        },
         follow_redirects=True,
         base_url="http://localhost",
     )
@@ -987,7 +996,10 @@ def test_change_state_ajax(client):
     r = client.post(
         f"/crm/clientes/cambiar_estado/{cliente.id}",
         json={"estado": "activo"},
-        headers={"X-CSRFToken": csrf, "Referer": "http://localhost/crm/clientes/kanban"},
+        headers={
+            "X-CSRFToken": csrf,
+            "Referer": "http://localhost/crm/clientes/kanban",
+        },
         base_url="http://localhost",
     )
     assert r.status_code == 200
@@ -1038,9 +1050,7 @@ def test_client_search_and_status_filters_apply_before_pagination(client):
     assert "oninput=" not in html
     assert "onchange=" not in html
 
-    response = client.get(
-        "/crm/clientes?estado=prospecto", base_url="http://localhost"
-    )
+    response = client.get("/crm/clientes?estado=prospecto", base_url="http://localhost")
     html = response.get_data(as_text=True)
     assert "Mostrando 1-20 de 21 clientes" in html
     assert "page=2&amp;estado=prospecto" in html
@@ -1124,15 +1134,11 @@ def test_superadmin_company_selectors_are_searchable_and_limited(client):
     from app.models import db as app_db
 
     register_and_login(client, email="crm-company-selector@example.com")
-    usuario = Usuario.query.filter_by(
-        email="crm-company-selector@example.com"
-    ).first()
+    usuario = Usuario.query.filter_by(email="crm-company-selector@example.com").first()
     assert usuario is not None
     usuario.rol = "superadmin"
     usuario.empresa_id = None
-    empresas = [
-        Empresa(nombre=f"Selector Tenant {index:02}") for index in range(60)
-    ]
+    empresas = [Empresa(nombre=f"Selector Tenant {index:02}") for index in range(60)]
     app_db.session.add_all(empresas)
     app_db.session.commit()
 
@@ -1153,7 +1159,7 @@ def test_superadmin_company_selectors_are_searchable_and_limited(client):
 def test_client_followups_create_complete_and_show_activity(client):
     from datetime import date
 
-    from app.models import Empresa, PermisoSeccion, SeguimientoCliente, Usuario
+    from app.models import Empresa, SeguimientoCliente, Usuario
     from app.models import db as app_db
 
     register_and_login(client, email="crm-followup@example.com")
@@ -1357,15 +1363,24 @@ def test_company_cannot_view_or_complete_other_tenant_followups(client):
         follow_redirects=True,
         base_url="http://localhost",
     )
-    assert "El responsable debe pertenecer a la empresa del cliente." in response.get_data(as_text=True)
-    assert SeguimientoCliente.query.filter_by(
-        titulo="No asignar entre empresas"
-    ).first() is None
+    assert (
+        "El responsable debe pertenecer a la empresa del cliente."
+        in response.get_data(as_text=True)
+    )
+    assert (
+        SeguimientoCliente.query.filter_by(titulo="No asignar entre empresas").first()
+        is None
+    )
 
 
 def test_followup_access_policies_inherit_and_allow_only_authorized_users(client, app):
-    from app.models import (Cliente, ConfiguracionSistema, Empresa,
-                            SeguimientoCliente, Usuario)
+    from app.models import (
+        Cliente,
+        ConfiguracionSistema,
+        Empresa,
+        SeguimientoCliente,
+        Usuario,
+    )
     from app.models import db as app_db
     from app.utils.seguimientos_acceso import aplicar_acceso_seguimientos
 
@@ -1455,9 +1470,7 @@ def test_global_and_company_followup_policy_settings(client):
     assert "Administración de empresa" in dashboard_html
     assert "Acceso global a seguimientos" not in dashboard_html
 
-    response = client.get(
-        "/billing/acceso-seguimientos", base_url="http://localhost"
-    )
+    response = client.get("/billing/acceso-seguimientos", base_url="http://localhost")
     assert "Heredar política global" in response.get_data(as_text=True)
     csrf = get_csrf_token(response)
     response = client.post(
@@ -1601,7 +1614,7 @@ def test_company_section_matrix_and_individual_override(client, app):
 
     register_and_login(client, email="section-matrix-admin@example.com")
     empresa = Empresa.query.filter_by(nombre="CRM Company").first()
-    usuario = Usuario.query.filter_by(email="section-matrix-admin@example.com").first()
+    Usuario.query.filter_by(email="section-matrix-admin@example.com").first()
     miembro = Usuario(
         email="section-matrix-user@example.com",
         password="TestPass123!",
@@ -1702,7 +1715,11 @@ def test_company_user_only_sees_its_own_clients(client):
     csrf = get_csrf_token(resp)
     landing = client.post(
         "/auth/login",
-        data={"email": "tenant-a@example.com", "password": "TestPass123!", "csrf_token": csrf},
+        data={
+            "email": "tenant-a@example.com",
+            "password": "TestPass123!",
+            "csrf_token": csrf,
+        },
         headers={"Referer": "http://localhost/auth/login"},
         base_url="http://localhost",
         follow_redirects=True,
@@ -1719,17 +1736,18 @@ def test_company_user_only_sees_its_own_clients(client):
     assert "Cliente A1" in html
     assert "Cliente B1" not in html
 
-    resp = client.get(
-        "/crm/clientes?q=Cliente", base_url="http://localhost"
-    )
+    resp = client.get("/crm/clientes?q=Cliente", base_url="http://localhost")
     html = resp.get_data(as_text=True)
     assert "Cliente A1" in html
     assert "Cliente B1" not in html
 
-    resp = client.get(f"/crm/clientes/editar/{Cliente.query.filter_by(nombre='Cliente B1').first().id}", base_url="http://localhost")
+    resp = client.get(
+        f"/crm/clientes/editar/{Cliente.query.filter_by(nombre='Cliente B1').first().id}",
+        base_url="http://localhost",
+    )
     assert resp.status_code == 302
 
-    resp = client.get(f"/crm/clientes/exportar/csv", base_url="http://localhost")
+    resp = client.get("/crm/clientes/exportar/csv", base_url="http://localhost")
     assert resp.status_code == 200
     csv_text = resp.get_data(as_text=True)
     assert "Cliente A1" in csv_text
@@ -1745,7 +1763,9 @@ def test_company_user_cannot_mutate_other_company_records(client):
     app_db.session.add_all([empresa_a, empresa_b])
     app_db.session.commit()
 
-    cliente_b = Cliente(nombre="Cliente ajeno", empresa_id=empresa_b.id, estado="prospecto")
+    cliente_b = Cliente(
+        nombre="Cliente ajeno", empresa_id=empresa_b.id, estado="prospecto"
+    )
     app_db.session.add(cliente_b)
     app_db.session.commit()
 
@@ -1762,7 +1782,11 @@ def test_company_user_cannot_mutate_other_company_records(client):
     csrf = get_csrf_token(resp)
     landing = client.post(
         "/auth/login",
-        data={"email": "mutant-a@example.com", "password": "TestPass123!", "csrf_token": csrf},
+        data={
+            "email": "mutant-a@example.com",
+            "password": "TestPass123!",
+            "csrf_token": csrf,
+        },
         headers={"Referer": "http://localhost/auth/login"},
         base_url="http://localhost",
         follow_redirects=True,
@@ -1798,7 +1822,9 @@ def test_role_permission_matrix_allows_admin_and_superadmin():
     assert user_has_permission(FakeUser("admin"), "company.manage") is True
     assert user_has_permission(FakeUser("admin"), "global.manage_companies") is False
 
-    assert user_has_permission(FakeUser("superadmin"), "global.manage_companies") is True
+    assert (
+        user_has_permission(FakeUser("superadmin"), "global.manage_companies") is True
+    )
     assert user_has_permission(FakeUser("superadmin"), "users.manage") is True
     assert user_has_permission(FakeUser("usuario"), "users.manage") is False
 
@@ -1826,7 +1852,9 @@ def test_company_admin_cannot_create_or_promote_superadmin(client):
         follow_redirects=True,
     )
     assert "No tienes permiso para asignar ese rol." in response.get_data(as_text=True)
-    assert Usuario.query.filter_by(email="forged-superadmin@example.com").first() is None
+    assert (
+        Usuario.query.filter_by(email="forged-superadmin@example.com").first() is None
+    )
 
     objetivo = Usuario(
         email="target-user@example.com",
@@ -1847,7 +1875,9 @@ def test_company_admin_cannot_create_or_promote_superadmin(client):
             "rol": "superadmin",
             "csrf_token": csrf,
         },
-        headers={"Referer": f"http://localhost/dashboard/usuarios/editar/{objetivo.id}"},
+        headers={
+            "Referer": f"http://localhost/dashboard/usuarios/editar/{objetivo.id}"
+        },
         base_url="http://localhost",
         follow_redirects=True,
     )
@@ -1941,9 +1971,7 @@ def test_global_permission_matrix_saves_disabled_sections_as_hard_blocks(client)
     app_db.session.add_all([target_admin, cliente])
     app_db.session.commit()
 
-    page = client.get(
-        "/admin/permisos-secciones", base_url="http://localhost"
-    )
+    page = client.get("/admin/permisos-secciones", base_url="http://localhost")
     assert 'name="rol" value="admin"' in page.get_data(as_text=True)
     assert '<option value="admin" selected>' in page.get_data(as_text=True)
     response = client.post(
@@ -2018,9 +2046,7 @@ def test_global_permission_matrix_saves_disabled_sections_as_hard_blocks(client)
         follow_redirects=True,
         base_url="http://localhost",
     )
-    task = SeguimientoCliente.query.filter_by(
-        titulo="Tarea sin automatización"
-    ).one()
+    task = SeguimientoCliente.query.filter_by(titulo="Tarea sin automatización").one()
     assert task_response.status_code == 200
     assert task.responsable_id is None
 
@@ -2035,9 +2061,7 @@ def test_global_manage_disable_is_not_bypassed_by_view_permission(client):
     assert admin is not None
 
     guardar_override_seccion("global", 0, "admin", "acceso", True, False)
-    guardar_override_seccion(
-        "empresa", admin.empresa_id, "admin", "acceso", True, True
-    )
+    guardar_override_seccion("empresa", admin.empresa_id, "admin", "acceso", True, True)
     guardar_override_seccion("usuario", admin.id, "", "acceso", True, True)
 
     assert user_has_permission(admin, "access.view") is True

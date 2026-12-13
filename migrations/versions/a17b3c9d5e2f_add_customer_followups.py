@@ -5,9 +5,8 @@ Revises: c8d7f6e5a4b3
 Create Date: 2026-10-04
 """
 
-from alembic import op
 import sqlalchemy as sa
-
+from alembic import op
 
 revision = "a17b3c9d5e2f"
 down_revision = "c8d7f6e5a4b3"
@@ -30,15 +29,11 @@ def upgrade():
         sa.Column("fecha_vencimiento", sa.Date(), nullable=True),
         sa.Column("fecha_creacion", sa.DateTime(timezone=True), nullable=True),
         sa.Column("completado_en", sa.DateTime(timezone=True), nullable=True),
-        sa.ForeignKeyConstraint(
-            ["cliente_id"], ["clientes.id"], ondelete="CASCADE"
-        ),
+        sa.ForeignKeyConstraint(["cliente_id"], ["clientes.id"], ondelete="CASCADE"),
         sa.ForeignKeyConstraint(
             ["creado_por_id"], ["usuarios.id"], ondelete="SET NULL"
         ),
-        sa.ForeignKeyConstraint(
-            ["empresa_id"], ["empresas.id"], ondelete="CASCADE"
-        ),
+        sa.ForeignKeyConstraint(["empresa_id"], ["empresas.id"], ondelete="CASCADE"),
         sa.ForeignKeyConstraint(
             ["responsable_id"], ["usuarios.id"], ondelete="SET NULL"
         ),
@@ -66,9 +61,7 @@ def downgrade():
         "ix_seguimientos_responsable_estado_vencimiento",
         table_name="seguimientos_cliente",
     )
-    op.drop_index(
-        "ix_seguimientos_cliente_fecha", table_name="seguimientos_cliente"
-    )
+    op.drop_index("ix_seguimientos_cliente_fecha", table_name="seguimientos_cliente")
     op.drop_index(
         "ix_seguimientos_empresa_estado_vencimiento",
         table_name="seguimientos_cliente",

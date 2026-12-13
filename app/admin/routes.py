@@ -5,8 +5,17 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
-from flask import (Blueprint, abort, current_app, flash, redirect, render_template,
-                   request, send_from_directory, url_for)
+from flask import (
+    Blueprint,
+    abort,
+    current_app,
+    flash,
+    redirect,
+    render_template,
+    request,
+    send_from_directory,
+    url_for,
+)
 from flask_login import current_user, login_required
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import selectinload
@@ -20,16 +29,15 @@ from app.models import (
     db,
 )
 from app.utils.auditoria import registrar_auditoria
-from app.utils.avisos import avisos_locales_habilitados
-from app.utils.permissions import role_required
 from app.utils.permisos_secciones import (
     SECCIONES_PERMISOS,
     guardar_override_seccion,
     obtener_capacidades_seccion,
 )
+from app.utils.permissions import role_required
 from app.utils.seguimientos_acceso import (
-    POLITICAS_SEGUIMIENTOS,
     POLITICA_SEGUIMIENTOS_PREDETERMINADA,
+    POLITICAS_SEGUIMIENTOS,
 )
 
 logger = logging.getLogger(__name__)
@@ -86,9 +94,14 @@ def configurar_fondo_sistema():
 
         extension = Path(archivo.filename).suffix.lower()
         if extension not in FONDOS_PERMITIDOS:
-            flash("Formato no permitido. Usa JPG, PNG, WEBP, GIF, MP4 o WEBM.", "danger")
+            flash(
+                "Formato no permitido. Usa JPG, PNG, WEBP, GIF, MP4 o WEBM.", "danger"
+            )
             return redirect(url_for("admin.configurar_fondo_sistema"))
-        if request.content_length and request.content_length > FONDO_MAX_BYTES + 1024 * 1024:
+        if (
+            request.content_length
+            and request.content_length > FONDO_MAX_BYTES + 1024 * 1024
+        ):
             flash("El archivo supera el límite de 50 MB.", "danger")
             return redirect(url_for("admin.configurar_fondo_sistema"))
 
@@ -112,7 +125,9 @@ def configurar_fondo_sistema():
                     destino.write(bloque)
 
             if not total_bytes or not _firma_fondo_valida(extension, cabecera):
-                raise ValueError("El contenido no coincide con el formato de archivo seleccionado.")
+                raise ValueError(
+                    "El contenido no coincide con el formato de archivo seleccionado."
+                )
 
             nuevo_nombre = f"{uuid.uuid4().hex}{extension}"
             os.replace(temporary_path, upload_dir / nuevo_nombre)
@@ -131,7 +146,10 @@ def configurar_fondo_sistema():
             temporary_path.unlink(missing_ok=True)
             db.session.rollback()
             logger.exception("No se pudo guardar el fondo del sistema")
-            flash("No se pudo guardar el archivo. Revisa el almacenamiento del servidor.", "danger")
+            flash(
+                "No se pudo guardar el archivo. Revisa el almacenamiento del servidor.",
+                "danger",
+            )
             return redirect(url_for("admin.configurar_fondo_sistema"))
         except Exception:
             temporary_path.unlink(missing_ok=True)
@@ -143,7 +161,9 @@ def configurar_fondo_sistema():
             return redirect(url_for("admin.configurar_fondo_sistema"))
 
         _eliminar_archivo_fondo(archivo_anterior)
-        registrar_auditoria(f"Actualizó el fondo visual del sistema ({configuracion.fondo_tipo})")
+        registrar_auditoria(
+            f"Actualizó el fondo visual del sistema ({configuracion.fondo_tipo})"
+        )
         flash("Fondo del sistema actualizado correctamente.", "success")
         return redirect(url_for("admin.configurar_fondo_sistema"))
 
@@ -299,9 +319,11 @@ def avisos_globales():
         flash("Aviso global publicado para todas las empresas.", "success")
         return redirect(url_for("admin.avisos_globales"))
 
-    aviso_activo = AvisoSistema.query.filter_by(
-        audiencia="global", empresa_id=None, activo=True
-    ).order_by(AvisoSistema.fecha_creacion.desc()).first()
+    aviso_activo = (
+        AvisoSistema.query.filter_by(audiencia="global", empresa_id=None, activo=True)
+        .order_by(AvisoSistema.fecha_creacion.desc())
+        .first()
+    )
     return render_template(
         "admin/avisos.html",
         aviso_activo=aviso_activo,
@@ -337,9 +359,11 @@ def desactivar_aviso_global():
 @login_required
 @role_required("superadmin")
 def reenviar_aviso_global():
-    actual = AvisoSistema.query.filter_by(
-        audiencia="global", empresa_id=None, activo=True
-    ).order_by(AvisoSistema.fecha_creacion.desc()).first()
+    actual = (
+        AvisoSistema.query.filter_by(audiencia="global", empresa_id=None, activo=True)
+        .order_by(AvisoSistema.fecha_creacion.desc())
+        .first()
+    )
     if not actual:
         flash("No hay un aviso global activo para volver a enviar.", "info")
         return redirect(url_for("admin.avisos_globales"))
@@ -398,9 +422,7 @@ def configurar_permisos_secciones():
         try:
             for empresa in empresas:
                 habilitado = request.form.get(f"avisos_{empresa.id}") == "on"
-                configuracion = db.session.get(
-                    ConfiguracionAvisosEmpresa, empresa.id
-                )
+                configuracion = db.session.get(ConfiguracionAvisosEmpresa, empresa.id)
                 if configuracion is None:
                     configuracion = ConfiguracionAvisosEmpresa(
                         empresa_id=empresa.id,
@@ -452,14 +474,18 @@ def configurar_permisos_secciones():
         for seccion in SECCIONES_PERMISOS
     }
     empresas = Empresa.query.order_by(Empresa.nombre).all()
-    avisos_habilitados = {
-        configuracion.empresa_id: configuracion.habilitado
-        for configuracion in ConfiguracionAvisosEmpresa.query.filter(
-            ConfiguracionAvisosEmpresa.empresa_id.in_(
-                [empresa.id for empresa in empresas]
-            )
-        ).all()
-    } if empresas else {}
+    avisos_habilitados = (
+        {
+            configuracion.empresa_id: configuracion.habilitado
+            for configuracion in ConfiguracionAvisosEmpresa.query.filter(
+                ConfiguracionAvisosEmpresa.empresa_id.in_(
+                    [empresa.id for empresa in empresas]
+                )
+            ).all()
+        }
+        if empresas
+        else {}
+    )
     return render_template(
         "admin/permisos_secciones.html",
         rol=rol,
@@ -491,9 +517,7 @@ def configurar_acceso_seguimientos():
             db.session.add(configuracion)
         configuracion.politica_acceso_seguimientos = politica
         db.session.commit()
-        registrar_auditoria(
-            f"Cambió la política global de seguimiento a '{politica}'"
-        )
+        registrar_auditoria(f"Cambió la política global de seguimiento a '{politica}'")
         flash("Política global de seguimientos actualizada.", "success")
         return redirect(url_for("admin.configurar_acceso_seguimientos"))
 
@@ -512,9 +536,8 @@ def listar_empresas():
     Lista global de todas las empresas (solo para Superadmin).
     """
     page = max(request.args.get("page", 1, type=int), 1)
-    pagination = (
-        Empresa.query.order_by(Empresa.nombre)
-        .paginate(page=page, per_page=25, error_out=False)
+    pagination = Empresa.query.order_by(Empresa.nombre).paginate(
+        page=page, per_page=25, error_out=False
     )
     return render_template(
         "admin/empresas.html", empresas=pagination.items, pagination=pagination

@@ -14,7 +14,10 @@ POLITICA_SEGUIMIENTOS_PREDETERMINADA = "administradores_responsables"
 
 def obtener_politica_global():
     configuracion = db.session.get(ConfiguracionSistema, 1)
-    if configuracion and configuracion.politica_acceso_seguimientos in POLITICAS_SEGUIMIENTOS:
+    if (
+        configuracion
+        and configuracion.politica_acceso_seguimientos in POLITICAS_SEGUIMIENTOS
+    ):
         return configuracion.politica_acceso_seguimientos
     return POLITICA_SEGUIMIENTOS_PREDETERMINADA
 

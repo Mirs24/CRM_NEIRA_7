@@ -59,9 +59,7 @@ class Usuario(db.Model, UserMixin):
     email = db.Column(db.String(150), unique=True, nullable=False)
     password_hash = db.Column(db.String(255), nullable=False)
     rol = db.Column(db.String(50), nullable=False, default="usuario")
-    empresa_id = db.Column(
-        db.Integer, db.ForeignKey("empresas.id"), nullable=True
-    )
+    empresa_id = db.Column(db.Integer, db.ForeignKey("empresas.id"), nullable=True)
     api_token = db.Column(db.String(150), unique=True, nullable=True, index=True)
     fecha_creacion = db.Column(
         db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
@@ -111,9 +109,7 @@ class Cliente(db.Model):
     email = db.Column(db.String(150), nullable=True)
     telefono = db.Column(db.String(50), nullable=True)
     estado = db.Column(db.String(50), nullable=False, default="prospecto")
-    empresa_id = db.Column(
-        db.Integer, db.ForeignKey("empresas.id"), nullable=False
-    )
+    empresa_id = db.Column(db.Integer, db.ForeignKey("empresas.id"), nullable=False)
     deleted_at = db.Column(db.DateTime, nullable=True)
     fecha_creacion = db.Column(
         db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
@@ -298,9 +294,7 @@ class Auditoria(db.Model):
     usuario_id = db.Column(
         db.Integer, db.ForeignKey("usuarios.id"), nullable=True, index=True
     )
-    empresa_id = db.Column(
-        db.Integer, db.ForeignKey("empresas.id"), nullable=True
-    )
+    empresa_id = db.Column(db.Integer, db.ForeignKey("empresas.id"), nullable=True)
     accion = db.Column(db.String(255), nullable=False)
     ip_address = db.Column(db.String(50), nullable=True)
     timestamp = db.Column(
