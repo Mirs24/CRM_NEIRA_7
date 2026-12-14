@@ -68,7 +68,8 @@
                         {% endif %}
                         {% if can_access(current_user, 'followups.view') %}
                         <li class="nav-item"><a class="nav-link px-3"
-                            href="{{ url_for('crm.listar_seguimientos') }}">Seguimientos</a></li>
+                            href="{{ url_for('crm.listar_seguimientos') }}">Seguimientos{% if seguimientos_vencidos %}
+                            <span class="badge rounded-pill bg-danger ms-1" title="Seguimientos vencidos">{{ seguimientos_vencidos }}</span>{% endif %}</a></li>
                         {% endif %}
                         {% if can_access(current_user, 'users.view') %}
                     <li class="nav-item"><a class="nav-link px-3"

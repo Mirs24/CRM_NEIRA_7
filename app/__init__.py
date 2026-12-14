@@ -1,5 +1,6 @@
 import logging
 import os
+from datetime import date
 
 from flask import Flask, render_template, url_for
 from sqlalchemy import inspect, text
@@ -188,6 +189,34 @@ def create_app():
     app.register_blueprint(admin_bp)
     app.register_blueprint(billing_bp)
 
+    def _contar_vencidos():
+        """Cuenta los seguimientos vencidos que el usuario puede ver."""
+        from flask_login import current_user
+
+        from .models import Cliente, SeguimientoCliente
+        from .utils.seguimientos_acceso import aplicar_acceso_seguimientos
+
+        if (
+            not current_user.is_authenticated
+            or current_user.rol == "superadmin"
+            or not current_user.empresa_id
+            or not user_has_permission(current_user, "followups.view")
+        ):
+            return 0
+
+        empresa_id = current_user.empresa_id
+        query = (
+            SeguimientoCliente.query.join(Cliente)
+            .filter(
+                SeguimientoCliente.empresa_id == empresa_id,
+                Cliente.empresa_id == SeguimientoCliente.empresa_id,
+                SeguimientoCliente.estado == "pendiente",
+                SeguimientoCliente.fecha_vencimiento < date.today(),
+                Cliente.deleted_at.is_(None),
+            )
+        )
+        return aplicar_acceso_seguimientos(query, current_user, empresa_id).count()
+
     @app.context_processor
     def inject_permissions():
         from flask_login import current_user
@@ -233,6 +262,7 @@ def create_app():
                 and puede_publicar_aviso_empresa
                 and user_has_permission(current_user, "activity.manage")
             ),
+            "seguimientos_vencidos": _contar_vencidos(),
             "system_background_type": (
                 configuracion.fondo_tipo if configuracion else None
             ),
