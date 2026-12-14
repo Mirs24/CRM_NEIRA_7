@@ -108,3 +108,19 @@
 [data-bs-theme="dark"] .card .fs-1 {
     color: #0f172a !important;
 }
+
+[data-bs-theme="dark"] .form-control,
+[data-bs-theme="dark"] .form-select {
+    background-color: #0f172a !important;
+    color: #e2e8f0 !important;
+    border-color: #475569 !important;
+}
+
+[data-bs-theme="dark"] .form-control::placeholder {
+    color: #94a3b8 !important;
+}
+
+[data-bs-theme="dark"] .no-imprimir .btn-outline-primary:not(:hover),
+[data-bs-theme="dark"] .no-imprimir .btn-outline-secondary:not(:hover) {
+    background: transparent;
+}

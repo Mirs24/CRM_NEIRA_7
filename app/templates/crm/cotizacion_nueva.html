@@ -1,19 +1,21 @@
 {% extends "base.html" %}
-{% block title %}Nueva cotización{% endblock %}
+{% block title %}{{ "Editar " ~ c.codigo if c else "Nueva cotización" }}{% endblock %}
 {% block body %}
-<h1 class="h3 fw-bold">Nueva cotización</h1>
+<h1 class="h3 fw-bold">{{ "Editar " ~ c.codigo if c else "Nueva cotización" }}</h1>
 <form method="POST" class="card">
     <div class="card-body">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <label class="form-label" for="cliente_id">Cliente</label>
         <select class="form-select mb-3" id="cliente_id" name="cliente_id" required>
-            <option value="">Selecciona…</option>
+            {% if not c %}<option value="">Selecciona…</option>{% endif %}
             {% for cliente in clientes %}
             <option value="{{ cliente.id }}">{{ cliente.nombre }}</option>
             {% endfor %}
         </select>
         <p class="text-muted">Precios sin IGV. Deja vacías las filas que no uses.</p>
-        {% for n in range(8) %}
+        {% set previos = c.items if c else [] %}
+        {% for n in range([8, previos | length] | max) %}
+        {% set item = previos[n] if n < previos | length else none %}
         <div class="row g-2 mb-2">
             <div class="col-12 col-md-7">
                 <input
@@ -21,6 +23,7 @@
                     name="descripcion"
                     maxlength="250"
                     placeholder="Servicio"
+                    value="{{ item.descripcion if item else '' }}"
                     aria-label="Servicio {{ loop.index }}"
                 >
             </div>
@@ -31,7 +34,7 @@
                     type="number"
                     step="0.01"
                     min="0.01"
-                    value="1"
+                    value="{{ item.cantidad if item else 1 }}"
                     aria-label="Cantidad {{ loop.index }}"
                 >
             </div>
@@ -42,7 +45,7 @@
                     type="number"
                     step="0.01"
                     min="0"
-                    value="0"
+                    value="{{ item.precio if item else 0 }}"
                     aria-label="Precio unitario {{ loop.index }}"
                 >
             </div>
@@ -55,8 +58,8 @@
             name="notas"
             rows="3"
             maxlength="2000"
-        ></textarea>
-        <button class="btn btn-primary">Guardar cotización</button>
+        >{{ c.notas or '' if c else '' }}</textarea>
+        <button class="btn btn-primary">{{ "Guardar cambios" if c else "Guardar cotización" }}</button>
     </div>
 </form>
 {% endblock %}

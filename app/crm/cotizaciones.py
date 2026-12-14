@@ -105,6 +105,28 @@ def crear_cotizacion():
     return render_template("crm/cotizacion_nueva.html", clientes=clientes.all())
 
 
+@crm_bp.route("/cotizaciones/<int:cotizacion_id>/editar", methods=["GET", "POST"])
+@login_required
+def editar_cotizacion(cotizacion_id):
+    _exigir("clients.manage_own")
+    cotizacion = _propia(cotizacion_id)
+    if cotizacion.estado != "borrador":
+        flash("Solo se pueden editar cotizaciones en borrador.", "warning")
+        return redirect(url_for("crm.ver_cotizacion", cotizacion_id=cotizacion.id))
+    if request.method == "POST":
+        items = _leer_items(request.form)
+        if not items:
+            flash("Completa al menos un servicio válido.", "danger")
+        else:
+            cotizacion.items = items
+            cotizacion.notas = request.form.get("notas", "").strip()[:2000]
+            db.session.commit()
+            return redirect(url_for("crm.ver_cotizacion", cotizacion_id=cotizacion.id))
+    return render_template(
+        "crm/cotizacion_nueva.html", c=cotizacion, clientes=[cotizacion.cliente]
+    )
+
+
 @crm_bp.route("/cotizaciones/<int:cotizacion_id>", methods=["GET", "POST"])
 @login_required
 def ver_cotizacion(cotizacion_id):

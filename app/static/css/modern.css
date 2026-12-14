@@ -282,3 +282,18 @@ body.has-system-background-image:not(:has(.auth-shell)) {
         border: 0 !important;
     }
 }
+
+.no-imprimir .btn-outline-primary,
+.no-imprimir .btn-outline-secondary {
+    background: #fff;
+}
+
+.no-imprimir .btn-outline-primary:hover {
+    background: var(--bs-primary);
+    color: #fff;
+}
+
+.no-imprimir .btn-outline-secondary:hover {
+    background: #475569;
+    color: #fff;
+}

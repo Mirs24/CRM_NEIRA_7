@@ -37,15 +37,18 @@
         {% endif %}
     </div>
 </article>
-<div class="d-flex flex-wrap gap-2 mt-3 no-imprimir">
+<div class="d-flex flex-wrap align-items-center gap-2 mt-3 no-imprimir">
     <button type="button" class="btn btn-primary" data-imprimir>🖨️ Imprimir / PDF</button>
     {% if whatsapp %}
     <a
-        class="btn btn-whatsapp"
+        class="btn btn-whatsapp py-2 fs-6"
         target="_blank"
         rel="noopener noreferrer"
         href="https://wa.me/{{ whatsapp }}?text={{ ('Hola, le envío la cotización ' ~ c.codigo ~ ' por S/ ' ~ ('%.2f' % c.total)) | urlencode }}"
     >Avisar por WhatsApp</a>
+    {% endif %}
+    {% if c.estado == 'borrador' %}
+    <a class="btn btn-outline-secondary" href="{{ url_for('crm.editar_cotizacion', cotizacion_id=c.id) }}">✏️ Editar</a>
     {% endif %}
     <form method="POST" class="d-flex gap-2">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

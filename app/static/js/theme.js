@@ -36,6 +36,21 @@
             // The theme still changes for the current page.
         }
     });
+
+    let themeBeforePrint = null;
+    window.addEventListener("beforeprint", () => {
+        if (themeBeforePrint === null) {
+            themeBeforePrint = root.dataset.bsTheme;
+        }
+        root.dataset.bsTheme = "light";
+    });
+    window.addEventListener("afterprint", () => {
+        if (themeBeforePrint === null) {
+            return;
+        }
+        root.dataset.bsTheme = themeBeforePrint;
+        themeBeforePrint = null;
+    });
 })();
 
 document.addEventListener("click", (event) => {
