@@ -1,4 +1,5 @@
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
+from decimal import Decimal, ROUND_HALF_UP
 
 from flask_login import UserMixin
 from sqlalchemy import CheckConstraint, Index, UniqueConstraint
@@ -303,3 +304,72 @@ class Auditoria(db.Model):
 
     def __repr__(self):
         return f"<Auditoria {self.accion} por Usuario {self.usuario_id}>"
+
+
+class Cotizacion(db.Model):
+    __tablename__ = "cotizaciones"
+    __table_args__ = (
+        UniqueConstraint("empresa_id", "numero", name="uq_cotizacion_numero"),
+    )
+    ESTADOS = ("borrador", "enviada", "aprobada", "rechazada")
+
+    id = db.Column(db.Integer, primary_key=True)
+    empresa_id = db.Column(
+        db.Integer,
+        db.ForeignKey("empresas.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    cliente_id = db.Column(
+        db.Integer,
+        db.ForeignKey("clientes.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    numero = db.Column(db.Integer, nullable=False)
+    estado = db.Column(db.String(20), nullable=False, default="borrador")
+    notas = db.Column(db.Text, nullable=True)
+    fecha = db.Column(db.Date, nullable=False, default=date.today)
+
+    cliente = db.relationship(
+        "Cliente",
+        backref=db.backref("cotizaciones", cascade="all, delete-orphan"),
+    )
+    empresa = db.relationship("Empresa")
+    items = db.relationship("CotizacionItem", cascade="all, delete-orphan")
+
+    @property
+    def codigo(self):
+        return f"COT-{self.numero:04d}"
+
+    @property
+    def subtotal(self):
+        return sum((item.importe for item in self.items), Decimal("0"))
+
+    @property
+    def igv(self):
+        return (self.subtotal * Decimal("0.18")).quantize(
+            Decimal("0.01"), ROUND_HALF_UP
+        )
+
+    @property
+    def total(self):
+        return self.subtotal + self.igv
+
+
+class CotizacionItem(db.Model):
+    __tablename__ = "cotizacion_items"
+    id = db.Column(db.Integer, primary_key=True)
+    cotizacion_id = db.Column(
+        db.Integer,
+        db.ForeignKey("cotizaciones.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    descripcion = db.Column(db.String(250), nullable=False)
+    cantidad = db.Column(db.Numeric(10, 2), nullable=False)
+    precio = db.Column(db.Numeric(12, 2), nullable=False)
+
+    @property
+    def importe(self):
+        return (self.cantidad * self.precio).quantize(
+            Decimal("0.01"), ROUND_HALF_UP
+        )

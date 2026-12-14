@@ -16,6 +16,15 @@
         if (!(event.target instanceof Element)) {
             return;
         }
+        if (event.target.closest("[data-imprimir]")) {
+            window.print();
+        }
+    });
+
+    document.addEventListener("click", (event) => {
+        if (!(event.target instanceof Element)) {
+            return;
+        }
         if (!event.target.closest("[data-theme-toggle]")) {
             return;
         }

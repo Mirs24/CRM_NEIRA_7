@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}{{ c.codigo }}{% endblock %}
+{% block body %}
+<article class="card">
+    <div class="card-body">
+        <h1 class="h3 fw-bold">{{ c.empresa.nombre }} · {{ c.codigo }}</h1>
+        <p>Cliente: <strong>{{ c.cliente.nombre }}</strong><br>Fecha: {{ c.fecha.strftime('%d/%m/%Y') }}</p>
+        <div class="table-responsive">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Servicio</th>
+                        <th class="text-end">Cant.</th>
+                        <th class="text-end">P. unit.</th>
+                        <th class="text-end">Importe</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in c.items %}
+                    <tr>
+                        <td>{{ item.descripcion }}</td>
+                        <td class="text-end">{{ item.cantidad }}</td>
+                        <td class="text-end">{{ '%.2f' % item.precio }}</td>
+                        <td class="text-end">{{ '%.2f' % item.importe }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <p class="text-end">
+            Subtotal: S/ {{ '%.2f' % c.subtotal }}<br>
+            IGV (18%): S/ {{ '%.2f' % c.igv }}<br>
+            <strong class="fs-4">Total: S/ {{ '%.2f' % c.total }}</strong>
+        </p>
+        {% if c.notas %}
+        <p>{{ c.notas }}</p>
+        {% endif %}
+    </div>
+</article>
+<div class="d-flex flex-wrap gap-2 mt-3 no-imprimir">
+    <button type="button" class="btn btn-primary" data-imprimir>🖨️ Imprimir / PDF</button>
+    {% if whatsapp %}
+    <a
+        class="btn btn-whatsapp"
+        target="_blank"
+        rel="noopener noreferrer"
+        href="https://wa.me/{{ whatsapp }}?text={{ ('Hola, le envío la cotización ' ~ c.codigo ~ ' por S/ ' ~ ('%.2f' % c.total)) | urlencode }}"
+    >Avisar por WhatsApp</a>
+    {% endif %}
+    <form method="POST" class="d-flex gap-2">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <select class="form-select" name="estado" aria-label="Estado">
+            {% for estado in c.ESTADOS %}
+            <option value="{{ estado }}" {% if estado == c.estado %}selected{% endif %}>
+                {{ estado | capitalize }}
+            </option>
+            {% endfor %}
+        </select>
+        <button class="btn btn-outline-primary">Cambiar estado</button>
+    </form>
+</div>
+{% endblock %}

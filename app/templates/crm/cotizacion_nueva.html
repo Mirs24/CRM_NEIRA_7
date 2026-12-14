@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}Nueva cotización{% endblock %}
+{% block body %}
+<h1 class="h3 fw-bold">Nueva cotización</h1>
+<form method="POST" class="card">
+    <div class="card-body">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label class="form-label" for="cliente_id">Cliente</label>
+        <select class="form-select mb-3" id="cliente_id" name="cliente_id" required>
+            <option value="">Selecciona…</option>
+            {% for cliente in clientes %}
+            <option value="{{ cliente.id }}">{{ cliente.nombre }}</option>
+            {% endfor %}
+        </select>
+        <p class="text-muted">Precios sin IGV. Deja vacías las filas que no uses.</p>
+        {% for n in range(8) %}
+        <div class="row g-2 mb-2">
+            <div class="col-12 col-md-7">
+                <input
+                    class="form-control"
+                    name="descripcion"
+                    maxlength="250"
+                    placeholder="Servicio"
+                    aria-label="Servicio {{ loop.index }}"
+                >
+            </div>
+            <div class="col-4 col-md-2">
+                <input
+                    class="form-control"
+                    name="cantidad"
+                    type="number"
+                    step="0.01"
+                    min="0.01"
+                    value="1"
+                    aria-label="Cantidad {{ loop.index }}"
+                >
+            </div>
+            <div class="col-8 col-md-3">
+                <input
+                    class="form-control"
+                    name="precio"
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value="0"
+                    aria-label="Precio unitario {{ loop.index }}"
+                >
+            </div>
+        </div>
+        {% endfor %}
+        <label class="form-label mt-2" for="notas">Condiciones y notas</label>
+        <textarea
+            class="form-control mb-3"
+            id="notas"
+            name="notas"
+            rows="3"
+            maxlength="2000"
+        ></textarea>
+        <button class="btn btn-primary">Guardar cotización</button>
+    </div>
+</form>
+{% endblock %}

@@ -264,3 +264,21 @@ body.has-system-background-image:not(:has(.auth-shell)) {
 [data-bs-theme="dark"] body.has-system-background-image:not(:has(.auth-shell)) {
     background-image: linear-gradient(180deg, #0f172a, #0b1220) !important;
 }
+
+@media print {
+    .navbar,
+    .no-imprimir,
+    .system-background-video,
+    footer {
+        display: none !important;
+    }
+
+    body {
+        background: #fff !important;
+    }
+
+    .card {
+        box-shadow: none !important;
+        border: 0 !important;
+    }
+}

@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Cotizaciones{% endblock %}
+{% block body %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h3 fw-bold mb-0">Cotizaciones</h1>
+    <a class="btn btn-primary" href="{{ url_for('crm.crear_cotizacion') }}">➕ Nueva</a>
+</div>
+<div class="card">
+    <div class="table-responsive">
+        <table class="table align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>Número</th>
+                    <th>Cliente</th>
+                    <th>Fecha</th>
+                    <th>Estado</th>
+                    <th class="text-end">Total</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for cotizacion in pagina.items %}
+                <tr>
+                    <td>
+                        <a href="{{ url_for('crm.ver_cotizacion', cotizacion_id=cotizacion.id) }}">
+                            {{ cotizacion.codigo }}
+                        </a>
+                    </td>
+                    <td>{{ cotizacion.cliente.nombre }}</td>
+                    <td>{{ cotizacion.fecha.strftime('%d/%m/%Y') }}</td>
+                    <td>{{ cotizacion.estado | capitalize }}</td>
+                    <td class="text-end">S/ {{ '%.2f' % cotizacion.total }}</td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="5" class="text-center py-4">Aún no hay cotizaciones.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% if pagina.pages > 1 %}
+<nav class="d-flex gap-2 mt-3">
+    {% if pagina.has_prev %}
+    <a class="btn btn-outline-secondary" href="?page={{ pagina.prev_num }}">Anterior</a>
+    {% endif %}
+    {% if pagina.has_next %}
+    <a class="btn btn-outline-secondary" href="?page={{ pagina.next_num }}">Siguiente</a>
+    {% endif %}
+</nav>
+{% endif %}
+{% endblock %}

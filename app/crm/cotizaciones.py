@@ -1,0 +1,133 @@
+from decimal import Decimal, InvalidOperation
+
+from flask import abort, flash, redirect, render_template, request, url_for
+from flask_login import current_user, login_required
+from sqlalchemy import func
+
+from ..extensions import db
+from ..models import Cliente, Cotizacion, CotizacionItem
+from ..utils.permissions import user_has_permission
+from .comun import crm_bp
+
+MAX_ITEMS = 8
+
+
+def _exigir(permiso):
+    if not current_user.empresa_id or not user_has_permission(current_user, permiso):
+        abort(403)
+
+
+def _propia(cotizacion_id):
+    return Cotizacion.query.filter_by(
+        id=cotizacion_id, empresa_id=current_user.empresa_id
+    ).first_or_404()
+
+
+def _leer_items(form):
+    descripciones = form.getlist("descripcion")
+    cantidades = form.getlist("cantidad")
+    precios = form.getlist("precio")
+    if not (
+        len(descripciones) == len(cantidades) == len(precios) <= MAX_ITEMS
+    ):
+        return None
+
+    items = []
+    for descripcion, cantidad, precio in zip(descripciones, cantidades, precios):
+        descripcion = descripcion.strip()
+        if not descripcion:
+            continue
+        try:
+            cantidad_decimal = Decimal(cantidad)
+            precio_decimal = Decimal(precio)
+        except (InvalidOperation, TypeError, ValueError):
+            return None
+        if not (cantidad_decimal.is_finite() and precio_decimal.is_finite()):
+            return None
+        if not (0 < cantidad_decimal <= 100000 and 0 <= precio_decimal <= 10000000):
+            return None
+        items.append(
+            CotizacionItem(
+                descripcion=descripcion[:250],
+                cantidad=cantidad_decimal,
+                precio=precio_decimal,
+            )
+        )
+    return items
+
+
+@crm_bp.route("/cotizaciones")
+@login_required
+def listar_cotizaciones():
+    _exigir("clients.view_own")
+    pagina = (
+        Cotizacion.query.filter_by(empresa_id=current_user.empresa_id)
+        .order_by(Cotizacion.numero.desc())
+        .paginate(
+            page=max(request.args.get("page", 1, type=int), 1),
+            per_page=20,
+            error_out=False,
+        )
+    )
+    return render_template("crm/cotizaciones.html", pagina=pagina)
+
+
+@crm_bp.route("/cotizaciones/nueva", methods=["GET", "POST"])
+@login_required
+def crear_cotizacion():
+    _exigir("clients.manage_own")
+    clientes = Cliente.query.filter_by(
+        empresa_id=current_user.empresa_id, deleted_at=None
+    ).order_by(Cliente.nombre)
+    if request.method == "POST":
+        cliente = clientes.filter(
+            Cliente.id == request.form.get("cliente_id", type=int)
+        ).first()
+        items = _leer_items(request.form)
+        if not cliente or not items:
+            flash("Elige un cliente y completa al menos un servicio válido.", "danger")
+        else:
+            ultimo = (
+                db.session.query(func.max(Cotizacion.numero))
+                .filter_by(empresa_id=current_user.empresa_id)
+                .scalar()
+            )
+            cotizacion = Cotizacion(
+                empresa_id=current_user.empresa_id,
+                cliente=cliente,
+                numero=(ultimo or 0) + 1,
+                notas=request.form.get("notas", "").strip()[:2000],
+                items=items,
+            )
+            db.session.add(cotizacion)
+            db.session.commit()
+            return redirect(url_for("crm.ver_cotizacion", cotizacion_id=cotizacion.id))
+    return render_template("crm/cotizacion_nueva.html", clientes=clientes.all())
+
+
+@crm_bp.route("/cotizaciones/<int:cotizacion_id>", methods=["GET", "POST"])
+@login_required
+def ver_cotizacion(cotizacion_id):
+    _exigir("clients.view_own")
+    cotizacion = _propia(cotizacion_id)
+    if request.method == "POST":
+        _exigir("clients.manage_own")
+        estado = request.form.get("estado")
+        if estado not in Cotizacion.ESTADOS:
+            abort(400)
+        cotizacion.estado = estado
+        db.session.commit()
+        return redirect(url_for("crm.ver_cotizacion", cotizacion_id=cotizacion.id))
+
+    numero = "".join(
+        caracter
+        for caracter in (cotizacion.cliente.telefono or "")
+        if caracter.isdigit()
+    )
+    if len(numero) == 9:
+        numero = "51" + numero
+    return render_template(
+        "crm/cotizacion.html",
+        c=cotizacion,
+        whatsapp=numero if len(numero) >= 11 else None,
+    )
