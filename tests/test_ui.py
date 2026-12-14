@@ -58,9 +58,9 @@ def test_menu_avisa_seguimientos_vencidos(app, client):
     client.post("/auth/login", data=datos)
     client.post("/crm/clientes/nuevo", data={"nombre": "Ana", "estado": "activo"})
 
-    assert 'title="Seguimientos vencidos"' not in client.get(
-        "/crm/clientes"
-    ).get_data(as_text=True)
+    assert 'title="Seguimientos vencidos"' not in client.get("/crm/clientes").get_data(
+        as_text=True
+    )
 
     with app.app_context():
         cliente = Cliente.query.one()
@@ -78,6 +78,6 @@ def test_menu_avisa_seguimientos_vencidos(app, client):
         )
         db.session.commit()
 
-    assert 'title="Seguimientos vencidos">1<' in client.get(
-        "/crm/clientes"
-    ).get_data(as_text=True)
+    assert 'title="Seguimientos vencidos">1<' in client.get("/crm/clientes").get_data(
+        as_text=True
+    )

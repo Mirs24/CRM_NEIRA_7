@@ -1,5 +1,5 @@
 from datetime import date, datetime, timezone
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import ROUND_HALF_UP, Decimal
 
 from flask_login import UserMixin
 from sqlalchemy import CheckConstraint, Index, UniqueConstraint
@@ -370,6 +370,4 @@ class CotizacionItem(db.Model):
 
     @property
     def importe(self):
-        return (self.cantidad * self.precio).quantize(
-            Decimal("0.01"), ROUND_HALF_UP
-        )
+        return (self.cantidad * self.precio).quantize(Decimal("0.01"), ROUND_HALF_UP)

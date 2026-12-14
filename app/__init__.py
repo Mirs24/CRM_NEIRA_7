@@ -205,15 +205,12 @@ def create_app():
             return 0
 
         empresa_id = current_user.empresa_id
-        query = (
-            SeguimientoCliente.query.join(Cliente)
-            .filter(
-                SeguimientoCliente.empresa_id == empresa_id,
-                Cliente.empresa_id == SeguimientoCliente.empresa_id,
-                SeguimientoCliente.estado == "pendiente",
-                SeguimientoCliente.fecha_vencimiento < date.today(),
-                Cliente.deleted_at.is_(None),
-            )
+        query = SeguimientoCliente.query.join(Cliente).filter(
+            SeguimientoCliente.empresa_id == empresa_id,
+            Cliente.empresa_id == SeguimientoCliente.empresa_id,
+            SeguimientoCliente.estado == "pendiente",
+            SeguimientoCliente.fecha_vencimiento < date.today(),
+            Cliente.deleted_at.is_(None),
         )
         return aplicar_acceso_seguimientos(query, current_user, empresa_id).count()
 

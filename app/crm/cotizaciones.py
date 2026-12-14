@@ -27,9 +27,7 @@ def _leer_items(form):
     descripciones = form.getlist("descripcion")
     cantidades = form.getlist("cantidad")
     precios = form.getlist("precio")
-    if not (
-        len(descripciones) == len(cantidades) == len(precios) <= MAX_ITEMS
-    ):
+    if not (len(descripciones) == len(cantidades) == len(precios) <= MAX_ITEMS):
         return None
 
     items = []
