@@ -97,3 +97,17 @@ def test_catalogo_guarda_actualiza_y_sugiere_servicios(app, client):
     client.post(f"/crm/servicios/{servicio_id}/eliminar")
     with app.app_context():
         assert Servicio.query.count() == 0
+
+
+def test_acepta_mas_de_ocho_items_en_cotizacion(app, client):
+    test_crear_cotizacion_calcula_igv(app, client)
+    datos = {
+        "cliente_id": 1,
+        "descripcion": ["Item"] * 12,
+        "cantidad": ["1"] * 12,
+        "precio": ["10"] * 12,
+    }
+    respuesta = client.post(
+        "/crm/cotizaciones/nueva", data=datos, follow_redirects=True
+    )
+    assert "Total: S/ 141.60" in respuesta.get_data(as_text=True)

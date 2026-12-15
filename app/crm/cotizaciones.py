@@ -10,7 +10,7 @@ from ..models import Cliente, Cotizacion, CotizacionItem, Servicio
 from ..utils.permissions import user_has_permission
 from .comun import crm_bp
 
-MAX_ITEMS = 8
+MAX_ITEMS = 500
 
 
 def _exigir(permiso):

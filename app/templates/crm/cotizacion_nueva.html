@@ -12,46 +12,71 @@
             <option value="{{ cliente.id }}">{{ cliente.nombre }}</option>
             {% endfor %}
         </select>
-        <p class="text-muted">Precios sin IGV. Deja vacías las filas que no uses.</p>
         {% set previos = c.items if c else [] %}
-        {% for n in range([8, previos | length] | max) %}
-        {% set item = previos[n] if n < previos | length else none %}
-        <div class="row g-2 mb-2">
-            <div class="col-12 col-md-7">
+        {% macro fila(item) %}
+        <div class="row g-2 mb-3 align-items-end" data-item>
+            <label class="col-12 col-md-6">
+                <span class="form-label">Producto o servicio</span>
                 <input
                     class="form-control"
                     name="descripcion"
                     list="catalogo"
                     maxlength="250"
-                    placeholder="Servicio"
+                    required
                     value="{{ item.descripcion if item else '' }}"
-                    aria-label="Servicio {{ loop.index }}"
                 >
-            </div>
-            <div class="col-4 col-md-2">
+            </label>
+            <label class="col-4 col-md-2">
+                <span class="form-label">Cantidad</span>
                 <input
                     class="form-control"
                     name="cantidad"
                     type="number"
                     step="0.01"
                     min="0.01"
+                    required
                     value="{{ item.cantidad if item else 1 }}"
-                    aria-label="Cantidad {{ loop.index }}"
                 >
-            </div>
-            <div class="col-8 col-md-3">
+            </label>
+            <label class="col-6 col-md-3">
+                <span class="form-label">Precio unit.</span>
                 <input
                     class="form-control"
                     name="precio"
                     type="number"
                     step="0.01"
                     min="0"
+                    required
                     value="{{ item.precio if item else 0 }}"
-                    aria-label="Precio unitario {{ loop.index }}"
                 >
+            </label>
+            <div class="col-2 col-md-1">
+                <button
+                    type="button"
+                    class="btn btn-outline-danger w-100"
+                    data-quitar-item
+                    aria-label="Quitar ítem"
+                >✕</button>
             </div>
         </div>
-        {% endfor %}
+        {% endmacro %}
+        <p class="text-muted">Precios sin IGV.</p>
+        <div id="items">
+            {% if c %}
+                {% for item in c.items %}{{ fila(item) }}{% endfor %}
+            {% else %}
+                {{ fila(none) }}
+            {% endif %}
+        </div>
+        <template id="fila-item">{{ fila(none) }}</template>
+        <button type="button" class="btn btn-outline-primary mb-3" data-agregar-item>
+            ➕ Agregar ítem
+        </button>
+        <p class="text-end" aria-live="polite">
+            Subtotal: S/ <span data-subtotal>0.00</span><br>
+            IGV (18%): S/ <span data-igv>0.00</span><br>
+            <strong class="fs-4">Total: S/ <span data-total>0.00</span></strong>
+        </p>
         <datalist id="catalogo">
             {% for servicio in catalogo %}
             <option
@@ -71,4 +96,8 @@
         <button class="btn btn-primary">{{ "Guardar cambios" if c else "Guardar cotización" }}</button>
     </div>
 </form>
+<script
+    nonce="{{ csp_nonce() }}"
+    src="{{ url_for('static', filename='js/cotizacion.js') }}"
+></script>
 {% endblock %}

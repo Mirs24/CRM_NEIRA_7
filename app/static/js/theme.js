@@ -86,5 +86,6 @@ document.addEventListener("change", (event) => {
     const price = row && row.querySelector('[name="precio"]');
     if (option && price instanceof HTMLInputElement) {
         price.value = option.dataset.precio || "";
+        price.dispatchEvent(new Event("input", { bubbles: true }));
     }
 });
