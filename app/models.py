@@ -387,3 +387,38 @@ class Servicio(db.Model):
     )
     nombre = db.Column(db.String(250), nullable=False)
     precio = db.Column(db.Numeric(12, 2), nullable=False)
+
+
+class OrdenTrabajo(db.Model):
+    __tablename__ = "ordenes_trabajo"
+    ESTADOS = ("pendiente", "en proceso", "terminado", "cancelado")
+
+    id = db.Column(db.Integer, primary_key=True)
+    empresa_id = db.Column(
+        db.Integer,
+        db.ForeignKey("empresas.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    cotizacion_id = db.Column(
+        db.Integer,
+        db.ForeignKey("cotizaciones.id", ondelete="CASCADE"),
+        nullable=False,
+        unique=True,
+    )
+    tecnico_id = db.Column(
+        db.Integer, db.ForeignKey("usuarios.id", ondelete="SET NULL"), nullable=True
+    )
+    fecha_programada = db.Column(db.Date, nullable=True)
+    direccion = db.Column(db.String(250), nullable=True)
+    estado = db.Column(db.String(20), nullable=False, default="pendiente")
+
+    cotizacion = db.relationship(
+        "Cotizacion",
+        backref=db.backref("orden", uselist=False, cascade="all, delete-orphan"),
+    )
+    tecnico = db.relationship("Usuario")
+
+    @property
+    def codigo(self):
+        return f"OT-{self.cotizacion.numero:04d}"

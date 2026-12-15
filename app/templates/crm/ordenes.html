@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}Órdenes de trabajo{% endblock %}
+{% block body %}
+<h1 class="h3 fw-bold">Órdenes de trabajo</h1>
+<form class="row g-2 mb-3">
+    <div class="col-6 col-md-3">
+        <select class="form-select" name="estado" aria-label="Estado">
+            <option value="">Todos los estados</option>
+            {% for opcion in estados %}
+            <option value="{{ opcion }}" {% if opcion == estado %}selected{% endif %}>
+                {{ opcion | capitalize }}
+            </option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="col-6 col-md-4">
+        <select class="form-select" name="tecnico_id" aria-label="Técnico">
+            <option value="">Todos los técnicos</option>
+            {% for tecnico in tecnicos %}
+            <option value="{{ tecnico.id }}" {% if tecnico.id == tecnico_id %}selected{% endif %}>
+                {{ tecnico.email }}
+            </option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="col-12 col-md-2">
+        <button class="btn btn-primary w-100">Filtrar</button>
+    </div>
+</form>
+<div class="card">
+    <div class="table-responsive">
+        <table class="table align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>Orden</th>
+                    <th>Cliente</th>
+                    <th>Fecha</th>
+                    <th>Técnico</th>
+                    <th>Estado</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for orden in pagina.items %}
+                <tr>
+                    <td>
+                        <a href="{{ url_for('crm.ver_orden', orden_id=orden.id) }}">
+                            {{ orden.codigo }}
+                        </a>
+                    </td>
+                    <td>{{ orden.cotizacion.cliente.nombre }}</td>
+                    <td>
+                        {{ orden.fecha_programada.strftime('%d/%m/%Y') if orden.fecha_programada else 'Sin fecha' }}
+                    </td>
+                    <td>{{ orden.tecnico.email if orden.tecnico else 'Sin asignar' }}</td>
+                    <td>{{ orden.estado | capitalize }}</td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="5" class="text-center py-4">
+                        No hay órdenes. Créalas desde una cotización aprobada.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% if pagina.pages > 1 %}
+<nav class="d-flex gap-2 mt-3">
+    {% if pagina.has_prev %}
+    <a
+        class="btn btn-outline-secondary"
+        href="{{ url_for('crm.listar_ordenes', page=pagina.prev_num, estado=estado, tecnico_id=tecnico_id) }}"
+    >Anterior</a>
+    {% endif %}
+    {% if pagina.has_next %}
+    <a
+        class="btn btn-outline-secondary"
+        href="{{ url_for('crm.listar_ordenes', page=pagina.next_num, estado=estado, tecnico_id=tecnico_id) }}"
+    >Siguiente</a>
+    {% endif %}
+</nav>
+{% endif %}
+{% endblock %}

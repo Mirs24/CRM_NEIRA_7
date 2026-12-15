@@ -297,3 +297,21 @@ body.has-system-background-image:not(:has(.auth-shell)) {
     background: #475569;
     color: #fff;
 }
+
+@media (min-width: 992px) and (max-width: 1599.98px) {
+    .navbar-custom .navbar-nav {
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        row-gap: 0.25rem;
+    }
+
+    .navbar-custom .navbar-collapse {
+        min-width: 0;
+    }
+
+    .navbar-custom .navbar-nav .nav-link {
+        padding-left: 0.55rem !important;
+        padding-right: 0.55rem !important;
+        font-size: 0.9rem;
+    }
+}

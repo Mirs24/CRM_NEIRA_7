@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}{{ o.codigo }}{% endblock %}
+{% block body %}
+<h1 class="h3 fw-bold">{{ o.codigo }} · {{ o.cotizacion.cliente.nombre }}</h1>
+<p>
+    <a href="{{ url_for('crm.ver_cotizacion', cotizacion_id=o.cotizacion_id) }}">
+        Ver cotización {{ o.cotizacion.codigo }}
+    </a>
+    {% if o.cotizacion.cliente.telefono %}
+    · Teléfono: {{ o.cotizacion.cliente.telefono }}
+    {% endif %}
+</p>
+<div class="card mb-3">
+    <div class="card-body">
+        <h2 class="h5">Trabajo a realizar</h2>
+        <ul class="mb-0">
+            {% for item in o.cotizacion.items %}
+            <li>{{ item.cantidad }} × {{ item.descripcion }}</li>
+            {% endfor %}
+        </ul>
+    </div>
+</div>
+{% if can_access(current_user, 'clients.manage_own') %}
+<form method="POST" class="card">
+    <div class="card-body row g-3">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label class="col-12 col-md-4">
+            <span class="form-label">Estado</span>
+            <select class="form-select" name="estado">
+                {% for estado in o.ESTADOS %}
+                <option value="{{ estado }}" {% if estado == o.estado %}selected{% endif %}>
+                    {{ estado | capitalize }}
+                </option>
+                {% endfor %}
+            </select>
+        </label>
+        <label class="col-12 col-md-4">
+            <span class="form-label">Técnico</span>
+            <select class="form-select" name="tecnico_id">
+                <option value="">Sin asignar</option>
+                {% for tecnico in tecnicos %}
+                <option value="{{ tecnico.id }}" {% if tecnico.id == o.tecnico_id %}selected{% endif %}>
+                    {{ tecnico.email }}
+                </option>
+                {% endfor %}
+            </select>
+        </label>
+        <label class="col-12 col-md-4">
+            <span class="form-label">Fecha programada</span>
+            <input
+                class="form-control"
+                type="date"
+                name="fecha_programada"
+                value="{{ o.fecha_programada or '' }}"
+            >
+        </label>
+        <label class="col-12">
+            <span class="form-label">Dirección del trabajo</span>
+            <input
+                class="form-control"
+                name="direccion"
+                maxlength="250"
+                value="{{ o.direccion or '' }}"
+            >
+        </label>
+        <div class="col-12">
+            <button class="btn btn-primary">Guardar orden</button>
+        </div>
+    </div>
+</form>
+{% else %}
+<div class="card">
+    <div class="card-body">
+        <p><strong>Estado:</strong> {{ o.estado | capitalize }}</p>
+        <p><strong>Técnico:</strong> {{ o.tecnico.email if o.tecnico else 'Sin asignar' }}</p>
+        <p>
+            <strong>Fecha:</strong>
+            {{ o.fecha_programada.strftime('%d/%m/%Y') if o.fecha_programada else 'Sin fecha' }}
+        </p>
+        <p class="mb-0"><strong>Dirección:</strong> {{ o.direccion or 'Sin dirección' }}</p>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

@@ -67,6 +67,7 @@
                         <li class="nav-item"><a class="nav-link px-3" href="{{ url_for('crm.listar_clientes') }}">Clientes</a></li>
                         {% if current_user.empresa_id %}
                         <li class="nav-item"><a class="nav-link px-3" href="{{ url_for('crm.listar_cotizaciones') }}">Cotizaciones</a></li>
+                        <li class="nav-item"><a class="nav-link px-3" href="{{ url_for('crm.listar_ordenes') }}">Órdenes</a></li>
                         {% endif %}
                         {% endif %}
                         {% if can_access(current_user, 'followups.view') %}

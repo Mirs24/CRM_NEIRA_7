@@ -149,6 +149,9 @@ def ver_cotizacion(cotizacion_id):
         estado = request.form.get("estado")
         if estado not in Cotizacion.ESTADOS:
             abort(400)
+        if cotizacion.orden:
+            flash("Tiene una orden de trabajo; ya no puede cambiar.", "warning")
+            return redirect(url_for("crm.ver_cotizacion", cotizacion_id=cotizacion.id))
         cotizacion.estado = estado
         db.session.commit()
         return redirect(url_for("crm.ver_cotizacion", cotizacion_id=cotizacion.id))
