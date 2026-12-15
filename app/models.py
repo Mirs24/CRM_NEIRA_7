@@ -371,3 +371,19 @@ class CotizacionItem(db.Model):
     @property
     def importe(self):
         return (self.cantidad * self.precio).quantize(Decimal("0.01"), ROUND_HALF_UP)
+
+
+class Servicio(db.Model):
+    __tablename__ = "servicios"
+    __table_args__ = (
+        db.UniqueConstraint("empresa_id", "nombre", name="uq_servicio_nombre"),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    empresa_id = db.Column(
+        db.Integer,
+        db.ForeignKey("empresas.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    nombre = db.Column(db.String(250), nullable=False)
+    precio = db.Column(db.Numeric(12, 2), nullable=False)

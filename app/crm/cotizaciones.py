@@ -3,9 +3,10 @@ from decimal import Decimal, InvalidOperation
 from flask import abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 from sqlalchemy import func
+from werkzeug.datastructures import MultiDict
 
 from ..extensions import db
-from ..models import Cliente, Cotizacion, CotizacionItem
+from ..models import Cliente, Cotizacion, CotizacionItem, Servicio
 from ..utils.permissions import user_has_permission
 from .comun import crm_bp
 
@@ -21,6 +22,14 @@ def _propia(cotizacion_id):
     return Cotizacion.query.filter_by(
         id=cotizacion_id, empresa_id=current_user.empresa_id
     ).first_or_404()
+
+
+def _catalogo():
+    return (
+        Servicio.query.filter_by(empresa_id=current_user.empresa_id)
+        .order_by(Servicio.nombre)
+        .all()
+    )
 
 
 def _leer_items(form):
@@ -100,7 +109,9 @@ def crear_cotizacion():
             db.session.add(cotizacion)
             db.session.commit()
             return redirect(url_for("crm.ver_cotizacion", cotizacion_id=cotizacion.id))
-    return render_template("crm/cotizacion_nueva.html", clientes=clientes.all())
+    return render_template(
+        "crm/cotizacion_nueva.html", catalogo=_catalogo(), clientes=clientes.all()
+    )
 
 
 @crm_bp.route("/cotizaciones/<int:cotizacion_id>/editar", methods=["GET", "POST"])
@@ -121,7 +132,10 @@ def editar_cotizacion(cotizacion_id):
             db.session.commit()
             return redirect(url_for("crm.ver_cotizacion", cotizacion_id=cotizacion.id))
     return render_template(
-        "crm/cotizacion_nueva.html", c=cotizacion, clientes=[cotizacion.cliente]
+        "crm/cotizacion_nueva.html",
+        c=cotizacion,
+        catalogo=_catalogo(),
+        clientes=[cotizacion.cliente],
     )
 
 
@@ -151,3 +165,50 @@ def ver_cotizacion(cotizacion_id):
         c=cotizacion,
         whatsapp=numero if len(numero) >= 11 else None,
     )
+
+
+@crm_bp.route("/servicios", methods=["GET", "POST"])
+@login_required
+def catalogo_servicios():
+    _exigir("clients.view_own")
+    if request.method == "POST":
+        _exigir("clients.manage_own")
+        items = _leer_items(
+            MultiDict(
+                {
+                    "descripcion": request.form.get("nombre", ""),
+                    "cantidad": "1",
+                    "precio": request.form.get("precio", ""),
+                }
+            )
+        )
+        if not items:
+            flash("Escribe un nombre y un precio válido.", "danger")
+        else:
+            servicio = Servicio.query.filter_by(
+                empresa_id=current_user.empresa_id, nombre=items[0].descripcion
+            ).first()
+            if servicio is None:
+                servicio = Servicio(
+                    empresa_id=current_user.empresa_id,
+                    nombre=items[0].descripcion,
+                    precio=items[0].precio,
+                )
+            else:
+                servicio.precio = items[0].precio
+            db.session.add(servicio)
+            db.session.commit()
+        return redirect(url_for("crm.catalogo_servicios"))
+    return render_template("crm/servicios.html", servicios=_catalogo())
+
+
+@crm_bp.route("/servicios/<int:servicio_id>/eliminar", methods=["POST"])
+@login_required
+def eliminar_servicio(servicio_id):
+    _exigir("clients.manage_own")
+    servicio = Servicio.query.filter_by(
+        id=servicio_id, empresa_id=current_user.empresa_id
+    ).first_or_404()
+    db.session.delete(servicio)
+    db.session.commit()
+    return redirect(url_for("crm.catalogo_servicios"))

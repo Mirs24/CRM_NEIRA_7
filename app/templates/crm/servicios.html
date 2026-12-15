@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}Catálogo de servicios{% endblock %}
+{% block body %}
+<h1 class="h3 fw-bold">Catálogo de servicios</h1>
+<form method="POST" class="card mb-3">
+    <div class="card-body row g-2">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="col-12 col-md-7">
+            <input
+                class="form-control"
+                name="nombre"
+                maxlength="250"
+                required
+                placeholder="Nombre del servicio"
+                aria-label="Nombre"
+            >
+        </div>
+        <div class="col-7 col-md-3">
+            <input
+                class="form-control"
+                name="precio"
+                type="number"
+                step="0.01"
+                min="0"
+                required
+                placeholder="Precio sin IGV"
+                aria-label="Precio"
+            >
+        </div>
+        <div class="col-5 col-md-2">
+            <button class="btn btn-primary w-100">Guardar</button>
+        </div>
+    </div>
+</form>
+<div class="card">
+    <div class="table-responsive">
+        <table class="table align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>Servicio</th>
+                    <th class="text-end">Precio (S/)</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for servicio in servicios %}
+                <tr>
+                    <td>{{ servicio.nombre }}</td>
+                    <td class="text-end">{{ '%.2f' % servicio.precio }}</td>
+                    <td class="text-end">
+                        <form
+                            method="POST"
+                            action="{{ url_for('crm.eliminar_servicio', servicio_id=servicio.id) }}"
+                        >
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button class="btn btn-sm btn-outline-danger">Quitar</button>
+                        </form>
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="3" class="text-center py-4">
+                        Aún no hay servicios.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

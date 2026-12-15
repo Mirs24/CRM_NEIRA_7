@@ -68,3 +68,23 @@ document.addEventListener("click", (event) => {
     }
     input.type = input.type === "password" ? "text" : "password";
 });
+
+document.addEventListener("change", (event) => {
+    const input = event.target;
+    if (!(input instanceof HTMLInputElement) || input.name !== "descripcion") {
+        return;
+    }
+    const catalogId = input.getAttribute("list");
+    const catalog = catalogId ? document.getElementById(catalogId) : null;
+    if (!(catalog instanceof HTMLDataListElement)) {
+        return;
+    }
+    const option = Array.from(catalog.options).find(
+        (candidate) => candidate.value === input.value
+    );
+    const row = input.closest(".row");
+    const price = row && row.querySelector('[name="precio"]');
+    if (option && price instanceof HTMLInputElement) {
+        price.value = option.dataset.precio || "";
+    }
+});

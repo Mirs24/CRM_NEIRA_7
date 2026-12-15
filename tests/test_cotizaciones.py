@@ -1,4 +1,4 @@
-from app.models import Cotizacion
+from app.models import Cotizacion, Servicio
 
 
 def test_crear_cotizacion_calcula_igv(app, client):
@@ -67,3 +67,33 @@ def test_solo_se_edita_cotizacion_en_borrador(app, client):
         data={"descripcion": "Gasfitería", "cantidad": "1", "precio": "1"},
     )
     assert "236.00" in client.get("/crm/cotizaciones/1").get_data(as_text=True)
+
+
+def test_catalogo_guarda_actualiza_y_sugiere_servicios(app, client):
+    app.config["WTF_CSRF_ENABLED"] = False
+    datos = {
+        "nombre_empresa": "Acme",
+        "email": "jefe@example.com",
+        "password": "ClaveSegura123",
+        "confirm_password": "ClaveSegura123",
+    }
+    client.post("/auth/registro", data=datos)
+    client.post("/auth/login", data=datos)
+
+    client.post("/crm/servicios", data={"nombre": " Gasfitería ", "precio": "80"})
+    client.post("/crm/servicios", data={"nombre": "Gasfitería", "precio": "95"})
+    html = client.get("/crm/cotizaciones/nueva").get_data(as_text=True)
+
+    assert 'value="Gasfitería"' in html
+    assert 'data-precio="95.00"' in html
+    with app.app_context():
+        assert Servicio.query.count() == 1
+        servicio = Servicio.query.one()
+        assert str(servicio.precio) == "95.00"
+        servicio_id = servicio.id
+
+    listado = client.get("/crm/servicios")
+    assert "Gasfitería" in listado.get_data(as_text=True)
+    client.post(f"/crm/servicios/{servicio_id}/eliminar")
+    with app.app_context():
+        assert Servicio.query.count() == 0

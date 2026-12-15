@@ -21,6 +21,7 @@
                 <input
                     class="form-control"
                     name="descripcion"
+                    list="catalogo"
                     maxlength="250"
                     placeholder="Servicio"
                     value="{{ item.descripcion if item else '' }}"
@@ -51,6 +52,14 @@
             </div>
         </div>
         {% endfor %}
+        <datalist id="catalogo">
+            {% for servicio in catalogo %}
+            <option
+                value="{{ servicio.nombre }}"
+                data-precio="{{ servicio.precio }}"
+            ></option>
+            {% endfor %}
+        </datalist>
         <label class="form-label mt-2" for="notas">Condiciones y notas</label>
         <textarea
             class="form-control mb-3"
