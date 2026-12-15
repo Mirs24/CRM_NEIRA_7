@@ -7,7 +7,14 @@ from sqlalchemy import func
 from sqlalchemy.orm import selectinload
 
 from ..extensions import db
-from ..models import Auditoria, Cliente, Empresa, SeguimientoCliente, Usuario
+from ..models import (
+    Auditoria,
+    Cliente,
+    Empresa,
+    OrdenTrabajo,
+    SeguimientoCliente,
+    Usuario,
+)
 from ..utils.auditoria import registrar_auditoria  # type: ignore
 from ..utils.empresa_selector import buscar_empresas_para_selector
 from ..utils.permissions import role_required  # type: ignore
@@ -371,6 +378,9 @@ def eliminar_usuario(id):
     try:
         email = usuario.email
         emp_id = usuario.empresa_id
+        OrdenTrabajo.query.filter_by(tecnico_id=usuario.id).update(
+            {"tecnico_id": None}, synchronize_session=False
+        )
         db.session.delete(usuario)
         db.session.commit()
         registrar_auditoria(f"Eliminó usuario: {email}", empresa_id=emp_id)

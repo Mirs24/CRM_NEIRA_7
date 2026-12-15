@@ -3,6 +3,7 @@ from decimal import Decimal, InvalidOperation
 from flask import abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
 from werkzeug.datastructures import MultiDict
 
 from ..extensions import db
@@ -66,7 +67,7 @@ def _leer_items(form):
 @crm_bp.route("/cotizaciones")
 @login_required
 def listar_cotizaciones():
-    _exigir("clients.view_own")
+    _exigir("quotes.view")
     pagina = (
         Cotizacion.query.filter_by(empresa_id=current_user.empresa_id)
         .order_by(Cotizacion.numero.desc())
@@ -82,7 +83,7 @@ def listar_cotizaciones():
 @crm_bp.route("/cotizaciones/nueva", methods=["GET", "POST"])
 @login_required
 def crear_cotizacion():
-    _exigir("clients.manage_own")
+    _exigir("quotes.manage")
     clientes = Cliente.query.filter_by(
         empresa_id=current_user.empresa_id, deleted_at=None
     ).order_by(Cliente.nombre)
@@ -94,21 +95,35 @@ def crear_cotizacion():
         if not cliente or not items:
             flash("Elige un cliente y completa al menos un servicio válido.", "danger")
         else:
-            ultimo = (
-                db.session.query(func.max(Cotizacion.numero))
-                .filter_by(empresa_id=current_user.empresa_id)
-                .scalar()
-            )
-            cotizacion = Cotizacion(
-                empresa_id=current_user.empresa_id,
-                cliente=cliente,
-                numero=(ultimo or 0) + 1,
-                notas=request.form.get("notas", "").strip()[:2000],
-                items=items,
-            )
-            db.session.add(cotizacion)
-            db.session.commit()
-            return redirect(url_for("crm.ver_cotizacion", cotizacion_id=cotizacion.id))
+            for _ in range(5):
+                ultimo = (
+                    db.session.query(func.max(Cotizacion.numero))
+                    .filter_by(empresa_id=current_user.empresa_id)
+                    .scalar()
+                )
+                numero = (ultimo or 0) + 1
+                cotizacion = Cotizacion(
+                    empresa_id=current_user.empresa_id,
+                    cliente_id=cliente.id,
+                    numero=numero,
+                    notas=request.form.get("notas", "").strip()[:2000],
+                    items=_leer_items(request.form),
+                )
+                db.session.add(cotizacion)
+                try:
+                    db.session.commit()
+                except IntegrityError:
+                    db.session.rollback()
+                    existe_numero = Cotizacion.query.filter_by(
+                        empresa_id=current_user.empresa_id, numero=numero
+                    ).first()
+                    if existe_numero is None:
+                        raise
+                    continue
+                return redirect(
+                    url_for("crm.ver_cotizacion", cotizacion_id=cotizacion.id)
+                )
+            flash("No se pudo guardar. Inténtalo otra vez.", "danger")
     return render_template(
         "crm/cotizacion_nueva.html", catalogo=_catalogo(), clientes=clientes.all()
     )
@@ -117,7 +132,7 @@ def crear_cotizacion():
 @crm_bp.route("/cotizaciones/<int:cotizacion_id>/editar", methods=["GET", "POST"])
 @login_required
 def editar_cotizacion(cotizacion_id):
-    _exigir("clients.manage_own")
+    _exigir("quotes.manage")
     cotizacion = _propia(cotizacion_id)
     if cotizacion.estado != "borrador":
         flash("Solo se pueden editar cotizaciones en borrador.", "warning")
@@ -142,10 +157,10 @@ def editar_cotizacion(cotizacion_id):
 @crm_bp.route("/cotizaciones/<int:cotizacion_id>", methods=["GET", "POST"])
 @login_required
 def ver_cotizacion(cotizacion_id):
-    _exigir("clients.view_own")
+    _exigir("quotes.view")
     cotizacion = _propia(cotizacion_id)
     if request.method == "POST":
-        _exigir("clients.manage_own")
+        _exigir("quotes.manage")
         estado = request.form.get("estado")
         if estado not in Cotizacion.ESTADOS:
             abort(400)
@@ -173,9 +188,9 @@ def ver_cotizacion(cotizacion_id):
 @crm_bp.route("/servicios", methods=["GET", "POST"])
 @login_required
 def catalogo_servicios():
-    _exigir("clients.view_own")
+    _exigir("quotes.view")
     if request.method == "POST":
-        _exigir("clients.manage_own")
+        _exigir("quotes.manage")
         items = _leer_items(
             MultiDict(
                 {
@@ -208,7 +223,7 @@ def catalogo_servicios():
 @crm_bp.route("/servicios/<int:servicio_id>/eliminar", methods=["POST"])
 @login_required
 def eliminar_servicio(servicio_id):
-    _exigir("clients.manage_own")
+    _exigir("quotes.manage")
     servicio = Servicio.query.filter_by(
         id=servicio_id, empresa_id=current_user.empresa_id
     ).first_or_404()

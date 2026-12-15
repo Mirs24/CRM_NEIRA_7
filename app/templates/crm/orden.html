@@ -20,7 +20,7 @@
         </ul>
     </div>
 </div>
-{% if can_access(current_user, 'clients.manage_own') %}
+{% if can_access(current_user, 'orders.manage') %}
 <form method="POST" class="card">
     <div class="card-body row g-3">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

@@ -65,10 +65,12 @@
                         {% endif %}
                         {% if can_access(current_user, 'clients.view_own') %}
                         <li class="nav-item"><a class="nav-link px-3" href="{{ url_for('crm.listar_clientes') }}">Clientes</a></li>
-                        {% if current_user.empresa_id %}
-                        <li class="nav-item"><a class="nav-link px-3" href="{{ url_for('crm.listar_cotizaciones') }}">Cotizaciones</a></li>
-                        <li class="nav-item"><a class="nav-link px-3" href="{{ url_for('crm.listar_ordenes') }}">Órdenes</a></li>
                         {% endif %}
+                        {% if current_user.empresa_id and can_access(current_user, 'quotes.view') %}
+                        <li class="nav-item"><a class="nav-link px-3" href="{{ url_for('crm.listar_cotizaciones') }}">Cotizaciones</a></li>
+                        {% endif %}
+                        {% if current_user.empresa_id and can_access(current_user, 'orders.view') %}
+                        <li class="nav-item"><a class="nav-link px-3" href="{{ url_for('crm.listar_ordenes') }}">Órdenes</a></li>
                         {% endif %}
                         {% if can_access(current_user, 'followups.view') %}
                         <li class="nav-item"><a class="nav-link px-3"

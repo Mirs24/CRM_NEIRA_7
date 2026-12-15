@@ -348,6 +348,9 @@ def eliminar_permanente(id):
     try:
         nombre = cliente.nombre
         emp_id = cliente.empresa_id
+        if cliente.cotizaciones:
+            flash("No se puede borrar: el cliente tiene cotizaciones.", "warning")
+            return redirect(url_for("crm.papelera", empresa_id=emp_id))
         db.session.delete(cliente)
         db.session.commit()
         registrar_auditoria(

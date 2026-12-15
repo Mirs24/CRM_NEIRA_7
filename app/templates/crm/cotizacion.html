@@ -47,10 +47,10 @@
         href="https://wa.me/{{ whatsapp }}?text={{ ('Hola, le envío la cotización ' ~ c.codigo ~ ' por S/ ' ~ ('%.2f' % c.total)) | urlencode }}"
     >Avisar por WhatsApp</a>
     {% endif %}
-    {% if c.estado == 'borrador' %}
+    {% if c.estado == 'borrador' and can_access(current_user, 'quotes.manage') %}
     <a class="btn btn-outline-secondary" href="{{ url_for('crm.editar_cotizacion', cotizacion_id=c.id) }}">✏️ Editar</a>
     {% endif %}
-    {% if c.estado == 'aprobada' and can_access(current_user, 'clients.manage_own') %}
+    {% if c.estado == 'aprobada' and can_access(current_user, 'orders.manage') %}
     <form method="POST" action="{{ url_for('crm.crear_orden', cotizacion_id=c.id) }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <button class="btn btn-primary">
@@ -58,6 +58,7 @@
         </button>
     </form>
     {% endif %}
+    {% if can_access(current_user, 'quotes.manage') and not c.orden %}
     <form method="POST" class="d-flex gap-2">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <select class="form-select" name="estado" aria-label="Estado">
@@ -69,5 +70,8 @@
         </select>
         <button class="btn btn-outline-primary">Cambiar estado</button>
     </form>
+    {% else %}
+    <span class="badge bg-secondary">{{ c.estado | capitalize }}</span>
+    {% endif %}
 </div>
 {% endblock %}

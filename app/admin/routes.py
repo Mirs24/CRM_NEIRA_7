@@ -26,10 +26,12 @@ from app.models import (
     ConfiguracionAvisosEmpresa,
     ConfiguracionSistema,
     Empresa,
+    PermisoSeccion,
     db,
 )
 from app.utils.auditoria import registrar_auditoria
 from app.utils.permisos_secciones import (
+    MODULOS_POR_EMPRESA,
     SECCIONES_PERMISOS,
     guardar_override_seccion,
     obtener_capacidades_seccion,
@@ -448,6 +450,24 @@ def configurar_permisos_secciones():
         flash("Permisos de avisos por empresa actualizados.", "success")
         return redirect(url_for("admin.configurar_permisos_secciones"))
 
+    if request.method == "POST" and request.form.get("modo") == "modulos_empresas":
+        try:
+            for empresa in Empresa.query.all():
+                for seccion in MODULOS_POR_EMPRESA:
+                    activo = request.form.get(f"mod_{seccion}_{empresa.id}") == "on"
+                    guardar_override_seccion(
+                        "modulo", empresa.id, "", seccion, activo, None
+                    )
+            db.session.commit()
+        except SQLAlchemyError:
+            db.session.rollback()
+            logger.exception("No se pudieron actualizar los módulos por empresa")
+            flash("No se pudieron actualizar los módulos.", "danger")
+            return redirect(url_for("admin.configurar_permisos_secciones"))
+        registrar_auditoria("Actualizó los módulos habilitados por empresa")
+        flash("Módulos por empresa actualizados.", "success")
+        return redirect(url_for("admin.configurar_permisos_secciones"))
+
     rol = request.values.get("rol", "admin", type=str)
     if rol not in {"admin", "usuario"}:
         abort(400)
@@ -493,6 +513,13 @@ def configurar_permisos_secciones():
         secciones=SECCIONES_PERMISOS,
         empresas=empresas,
         avisos_habilitados=avisos_habilitados,
+        modulos=MODULOS_POR_EMPRESA,
+        apagados={
+            (permiso.scope_id, permiso.seccion)
+            for permiso in PermisoSeccion.query.filter_by(
+                nivel="modulo", puede_ver=False
+            )
+        },
     )
 
 

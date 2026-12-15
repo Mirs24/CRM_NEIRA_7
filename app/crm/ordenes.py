@@ -32,7 +32,7 @@ def _tecnicos():
 @crm_bp.route("/cotizaciones/<int:cotizacion_id>/orden", methods=["POST"])
 @login_required
 def crear_orden(cotizacion_id):
-    _exigir("clients.manage_own")
+    _exigir("orders.manage")
     cotizacion = _propia(cotizacion_id)
     if cotizacion.estado != "aprobada":
         flash("La cotización debe estar aprobada.", "warning")
@@ -49,7 +49,7 @@ def crear_orden(cotizacion_id):
 @crm_bp.route("/ordenes")
 @login_required
 def listar_ordenes():
-    _exigir("clients.view_own")
+    _exigir("orders.view")
     query = OrdenTrabajo.query.filter_by(empresa_id=current_user.empresa_id)
     tecnicos = _tecnicos()
 
@@ -87,11 +87,11 @@ def listar_ordenes():
 @crm_bp.route("/ordenes/<int:orden_id>", methods=["GET", "POST"])
 @login_required
 def ver_orden(orden_id):
-    _exigir("clients.view_own")
+    _exigir("orders.view")
     orden = _orden(orden_id)
     tecnicos = _tecnicos()
     if request.method == "POST":
-        _exigir("clients.manage_own")
+        _exigir("orders.manage")
         estado = request.form.get("estado")
         raw_tecnico_id = request.form.get("tecnico_id", "").strip()
         try:

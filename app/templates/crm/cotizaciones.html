@@ -7,7 +7,9 @@
         class="btn btn-outline-primary ms-auto me-2"
         href="{{ url_for('crm.catalogo_servicios') }}"
     >Catálogo de servicios</a>
+    {% if can_access(current_user, 'quotes.manage') %}
     <a class="btn btn-primary" href="{{ url_for('crm.crear_cotizacion') }}">➕ Nueva</a>
+    {% endif %}
 </div>
 <div class="card">
     <div class="table-responsive">

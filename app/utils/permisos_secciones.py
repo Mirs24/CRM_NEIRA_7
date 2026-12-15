@@ -7,6 +7,8 @@ SECCIONES_PERMISOS = {
     "dashboard": "Dashboard",
     "clientes": "Clientes",
     "seguimientos": "Seguimientos",
+    "cotizaciones": "Cotizaciones y catálogo",
+    "ordenes": "Órdenes de trabajo",
     "usuarios": "Usuarios",
     "reportes": "Reportes",
     "empresa": "Empresa",
@@ -15,6 +17,8 @@ SECCIONES_PERMISOS = {
     "actividad": "Actividad",
     "auditoria": "Auditoría",
 }
+
+MODULOS_POR_EMPRESA = ("cotizaciones", "ordenes")
 
 PERMISOS_POR_CAPACIDAD = {
     "dashboard": {"view": {"dashboard.view"}, "manage": set()},
@@ -26,6 +30,8 @@ PERMISOS_POR_CAPACIDAD = {
         "view": {"followups.view"},
         "manage": {"followups.manage"},
     },
+    "cotizaciones": {"view": {"quotes.view"}, "manage": {"quotes.manage"}},
+    "ordenes": {"view": {"orders.view"}, "manage": {"orders.manage"}},
     "usuarios": {
         "view": {"users.view"},
         "manage": {"users.manage", "users.create", "users.edit", "users.delete"},
@@ -58,6 +64,8 @@ DEFAULTS_POR_ROL = {
         "dashboard": {"view": True, "manage": False},
         "clientes": {"view": True, "manage": True},
         "seguimientos": {"view": True, "manage": True},
+        "cotizaciones": {"view": True, "manage": True},
+        "ordenes": {"view": True, "manage": True},
         "usuarios": {"view": True, "manage": True},
         "reportes": {"view": True, "manage": False},
         "empresa": {"view": True, "manage": True},
@@ -70,6 +78,8 @@ DEFAULTS_POR_ROL = {
         "dashboard": {"view": True, "manage": False},
         "clientes": {"view": True, "manage": False},
         "seguimientos": {"view": True, "manage": False},
+        "cotizaciones": {"view": True, "manage": False},
+        "ordenes": {"view": True, "manage": False},
         "usuarios": {"view": False, "manage": False},
         "reportes": {"view": True, "manage": False},
         "empresa": {"view": False, "manage": False},
@@ -109,6 +119,14 @@ def obtener_capacidades_seccion(usuario, seccion):
             cache = g._capacidades_secciones = {}
         if cache_key in cache:
             return dict(cache[cache_key])
+
+    if usuario.empresa_id:
+        module_rule = _buscar_override("modulo", usuario.empresa_id, "", seccion)
+        if module_rule is not None and module_rule.puede_ver is False:
+            result = {"view": False, "manage": False}
+            if cache is not None:
+                cache[cache_key] = dict(result)
+            return result
 
     global_rule = _buscar_override("global", 0, usuario.rol, seccion)
     company_rule = None
